@@ -6,6 +6,26 @@ import { Section } from "@/components/common/Section";
 import { Badge } from "@/components/common/Badge";
 import { oportunidades, rubros, regiones } from "@/lib/data";
 
+const selectStyle: React.CSSProperties = {
+  padding: "8px 12px",
+  borderRadius: 10,
+  border: `1px solid ${C.border}`,
+  fontSize: 14,
+  fontFamily: font,
+  color: C.t1,
+  background: C.card,
+  cursor: "pointer",
+  outline: "none",
+};
+
+function Sel({ opts, val, set }: { opts: string[]; val: string; set: (v: string) => void }) {
+  return (
+    <select value={val} onChange={(e) => set(e.target.value)} style={selectStyle}>
+      {opts.map((o) => <option key={o}>{o}</option>)}
+    </select>
+  );
+}
+
 export function TabOportunidades() {
   const [rubro, setRubro] = useState("Todos");
   const [region, setRegion] = useState("Todas");
@@ -18,24 +38,6 @@ export function TabOportunidades() {
     if (orden === "monto") r = [...r].sort((a, b) => b.monto - a.monto);
     return r;
   }, [rubro, region, orden]);
-
-  const selectStyle: React.CSSProperties = {
-    padding: "8px 12px",
-    borderRadius: 10,
-    border: `1px solid ${C.border}`,
-    fontSize: 14,
-    fontFamily: font,
-    color: C.t1,
-    background: C.card,
-    cursor: "pointer",
-    outline: "none",
-  };
-
-  const Sel = ({ opts, val, set }: { opts: string[]; val: string; set: (v: string) => void }) => (
-    <select value={val} onChange={(e) => set(e.target.value)} style={selectStyle}>
-      {opts.map((o) => <option key={o}>{o}</option>)}
-    </select>
-  );
 
   return (
     <>
