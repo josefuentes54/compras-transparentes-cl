@@ -2,12 +2,14 @@ import {
   getLicitacionesByFecha,
   getLicitacionDetalle,
   fechaDDMMYYYY,
+  mapConLimite,
   MercadoPublicoError,
   respuestaError,
 } from "@/lib/mercadopublico";
 import { NextResponse } from "next/server";
 
 const MUESTRA = 50;
+const SIMULTANEAS = 5;
 
 function topCategoria(cat: string): string {
   return cat?.split("/")?.[0]?.trim() || "Sin categoría";
@@ -21,7 +23,9 @@ export async function GET() {
 
     // Un detalle que falla no invalida la muestra; si fallan todos, sí.
     const detalles = (
-      await Promise.all(codigos.map((c) => getLicitacionDetalle(c).catch(() => null)))
+      await mapConLimite(codigos, SIMULTANEAS, (c) =>
+        getLicitacionDetalle(c).catch(() => null)
+      )
     ).filter((d) => d !== null);
     if (codigos.length > 0 && detalles.length === 0) {
       throw new MercadoPublicoError("Fallaron todos los detalles de la muestra");
