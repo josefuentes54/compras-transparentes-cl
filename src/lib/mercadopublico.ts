@@ -1,9 +1,12 @@
 const BASE = "https://api.mercadopublico.cl/servicios/v1/publico/licitaciones.json";
 const TIMEOUT_MS = 10_000;
-// Caché de Next (solo guarda respuestas 200). Las URL llevan la fecha o el
-// código, así que la clave cambia sola de un día a otro.
-const CACHE_LISTADO_S = 60 * 60; // 1 h
-const CACHE_DETALLE_S = 60 * 60 * 24; // 24 h
+// La API rechaza con 429 (Codigo 10500, "peticiones simultáneas") las
+// llamadas muy seguidas, aunque vayan de a una. Medido el 2026-12-10: con
+// ~1 s entre inicios falla 1 de cada 3; con 2 s, 1 de 21 (la salva el
+// reintento). Todas pasan por una cola que deja este espacio entre el
+// inicio de una llamada y el de la siguiente.
+const ESPACIO_MS = 2_000;
+const ESPERA_REINTENTO_MS = 3_000;
 
 export type LicitacionItem = {
   CodigoExterno: string;
@@ -45,21 +48,40 @@ function ticket(): string {
   return t;
 }
 
-async function consultar<T>(
-  params: Record<string, string>,
-  revalidate: number
-): Promise<Respuesta<T>> {
-  const url = `${BASE}?${new URLSearchParams({ ticket: ticket(), ...params })}`;
+const dormir = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-  let res: Response;
+let cola: Promise<unknown> = Promise.resolve();
+let ultimaLlamada = 0;
+
+/** Ejecuta `fn` cuando le toque: de a una y con ESPACIO_MS entre inicios. */
+function enCola<T>(fn: () => Promise<T>): Promise<T> {
+  const turno = cola.then(async () => {
+    const espera = ultimaLlamada + ESPACIO_MS - Date.now();
+    if (espera > 0) await dormir(espera);
+    ultimaLlamada = Date.now();
+    return fn();
+  });
+  cola = turno.catch(() => {});
+  return turno;
+}
+
+async function pedir(url: string): Promise<Response> {
   try {
-    res = await fetch(url, {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      next: { revalidate },
-    });
+    // La caché va en las rutas (unstable_cache), no por llamada.
+    return await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
   } catch (e) {
     const timeout = e instanceof Error && e.name === "TimeoutError";
     throw new MercadoPublicoError(timeout ? "Tiempo de espera agotado" : "Error de red");
+  }
+}
+
+async function consultar<T>(params: Record<string, string>): Promise<Respuesta<T>> {
+  const url = `${BASE}?${new URLSearchParams({ ticket: ticket(), ...params })}`;
+
+  let res = await enCola(() => pedir(url));
+  if (res.status === 429) {
+    await dormir(ESPERA_REINTENTO_MS);
+    res = await enCola(() => pedir(url));
   }
   if (!res.ok) throw new MercadoPublicoError(`HTTP ${res.status}`);
 
@@ -86,35 +108,14 @@ export function getLicitacionesByFecha(
   fecha: string,
   estado?: string
 ): Promise<Respuesta<LicitacionItem>> {
-  return consultar<LicitacionItem>(
-    estado ? { fecha, estado } : { fecha },
-    CACHE_LISTADO_S
-  );
+  return consultar<LicitacionItem>(estado ? { fecha, estado } : { fecha });
 }
 
 export async function getLicitacionDetalle(
   codigo: string
 ): Promise<LicitacionDetalle | null> {
-  const { Listado } = await consultar<LicitacionDetalle>({ codigo }, CACHE_DETALLE_S);
+  const { Listado } = await consultar<LicitacionDetalle>({ codigo });
   return Listado[0] ?? null;
-}
-
-/** Como Promise.all(items.map(fn)), pero con a lo más `limite` llamadas a la vez. */
-export async function mapConLimite<T, R>(
-  items: T[],
-  limite: number,
-  fn: (item: T) => Promise<R>
-): Promise<R[]> {
-  const resultados = new Array<R>(items.length);
-  let siguiente = 0;
-  async function trabajador() {
-    while (siguiente < items.length) {
-      const i = siguiente++;
-      resultados[i] = await fn(items[i]);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limite, items.length) }, trabajador));
-  return resultados;
 }
 
 /** Respuesta 502 en JSON para las rutas; registra solo el mensaje, sin datos de la petición. */
