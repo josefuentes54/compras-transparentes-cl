@@ -38,7 +38,10 @@ export function TabMiRubro() {
 
   useEffect(() => {
     fetch("/api/stats/mirubro")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((json) => {
         setData(json);
         setLoading(false);
