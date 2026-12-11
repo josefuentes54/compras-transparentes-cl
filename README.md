@@ -1,6 +1,8 @@
 # Compras Transparentes
 
-Plataforma de transparencia y análisis de compras públicas del Estado de Chile. Visualiza licitaciones, detecta anomalías y compara el desempeño de organismos usando datos de la [API oficial de ChileCompra](https://www.chilecompra.cl/api/).
+Dashboard open source para explorar las compras públicas del Estado de Chile con la [API de Mercado Público](https://www.chilecompra.cl/api/) (ChileCompra).
+
+Es un prototipo en desarrollo: **Mi Rubro** y **Transparencia** consultan la API real; las demás secciones usan datos de ejemplo para validar el diseño.
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
@@ -10,14 +12,25 @@ Plataforma de transparencia y análisis de compras públicas del Estado de Chile
 
 ## Secciones
 
-| Sección | Para quién | Qué muestra |
-|---|---|---|
-| **Oportunidades** | Proveedores | Licitaciones abiertas filtradas por rubro y región |
-| **Mi Rubro** | Proveedores | Quién compra, quién gana, precios históricos por categoría |
-| **Transparencia** | Periodistas | Concentración de proveedores, tratos directos, licitaciones con un solo oferente |
-| **Gestión** | Funcionarios | Benchmarking entre organismos: días de adjudicación, MiPymes, eficiencia |
-| **Ciudadanía** | Ciudadanos | En qué gasta cada municipalidad |
-| **Sectores** | Todos | Vista panorámica por sector del Estado |
+| Sección | Para quién | Qué muestra | Datos |
+|---|---|---|---|
+| **Mi Rubro** | Proveedores | Distribución por rubro de una muestra de hasta 50 licitaciones publicadas el día anterior, con el monto estimado promedio | API real |
+| **Transparencia** | Periodistas | Licitaciones del día (totales, abiertas y desiertas) y actividad de los últimos 7 días | API real (MiPyme, señales de alerta y concentración: de ejemplo) |
+| **Oportunidades** | Proveedores | Licitaciones abiertas filtradas por rubro y región | De ejemplo |
+| **Gestión** | Funcionarios | Comparación entre organismos: días de adjudicación, MiPymes, eficiencia | De ejemplo |
+| **Ciudadanía** | Ciudadanos | En qué gasta cada municipalidad | De ejemplo |
+| **Sectores** | Todos | Vista panorámica por sector del Estado | De ejemplo |
+
+## Cómo funciona
+
+- Las rutas `/api/stats/mirubro` y `/api/stats/transparencia` consultan la API de Mercado Público desde el servidor (Route Handlers de Next.js), así que el ticket no se expone en el navegador.
+- Los datos de ejemplo están en `src/lib/data.ts`.
+- No hay base de datos: cada consulta va directo a la API.
+
+## Pendiente
+
+- Conectar Oportunidades, Gestión, Ciudadanía y Sectores a la API.
+- Guardar un histórico diario para calcular con datos reales la concentración de proveedores y los tratos directos.
 
 ## Stack
 
@@ -27,86 +40,58 @@ Plataforma de transparencia y análisis de compras públicas del Estado de Chile
 | Lenguaje | TypeScript 5 |
 | Estilos | Tailwind CSS 4 |
 | Gráficos | Recharts |
-| Base de datos | PostgreSQL vía Neon |
-| ORM | Drizzle ORM |
-| Deploy | Vercel |
+| Datos | API de Mercado Público (ChileCompra) |
 
 ## Estructura
 
 ```
 src/
 ├── app/
-│   ├── globals.css
+│   ├── api/stats/
+│   │   ├── mirubro/route.ts        # Distribución por rubro (API real)
+│   │   └── transparencia/route.ts  # Actividad diaria y semanal (API real)
 │   ├── layout.tsx
-│   └── page.tsx           # Shell principal con navegación por tabs
+│   └── page.tsx                    # Shell principal con navegación por tabs
 │
 ├── components/
-│   ├── common/            # AnimNum, Stat, Badge, Section, ChartTooltip
-│   └── layout/            # Header, NavBar, Footer
+│   ├── common/                     # AnimNum, Stat, Badge, Section, ChartTooltip
+│   └── layout/                     # Header, NavBar, Footer
 │
-├── features/              # Un directorio por sección del dashboard
-│   ├── inicio/
-│   ├── oportunidades/
-│   ├── mi-rubro/
-│   ├── transparencia/
-│   ├── gestion/
-│   ├── ciudadania/
-│   └── sectores/
+├── features/                       # Un directorio por sección del dashboard
 │
 └── lib/
-    ├── data.ts            # Datos simulados (reemplazar con API real)
-    ├── tokens.ts          # Design tokens Apple HIG
-    └── types.ts           # Tipos TypeScript compartidos
+    ├── mercadopublico.ts           # Cliente de la API de Mercado Público
+    ├── data.ts                     # Datos de ejemplo de las secciones sin API
+    ├── tokens.ts                   # Design tokens
+    └── types.ts                    # Tipos compartidos
 ```
 
 ## Instalación
 
-### Requisitos previos
+### Requisitos
 
-- [Node.js](https://nodejs.org/) 18 o superior
-- [npm](https://www.npmjs.com/) 9 o superior
-- Una base de datos PostgreSQL (recomendado: [Neon](https://neon.tech) o [Supabase](https://supabase.com) — ambos tienen plan gratuito)
-- Ticket de API de Mercado Público ([solicitar aquí](https://api.mercadopublico.cl/modules/IniciarSesion.aspx))
+- [Node.js](https://nodejs.org/) 20.9 o superior (lo exige Next.js 16)
+- Un ticket de la API de Mercado Público ([solicitar aquí](https://api.mercadopublico.cl/modules/IniciarSesion.aspx))
 
 ### Pasos
-
-**1. Clonar el repositorio**
 
 ```bash
 git clone https://github.com/josefuentes54/compras-transparentes-cl.git
 cd compras-transparentes-cl
-```
-
-**2. Instalar dependencias**
-
-```bash
 npm install
 ```
 
-**3. Configurar variables de entorno**
-
-El proyecto incluye un archivo `.env` con las variables necesarias. Ábrelo y completa los valores:
+Crea un archivo `.env.local` en la raíz con tu ticket (está en `.gitignore`):
 
 ```bash
-# Abre .env y completa:
-MERCADO_PUBLICO_TICKET=   # Tu ticket de la API de Mercado Público
-DATABASE_URL=              # URL de conexión a PostgreSQL
-CRON_SECRET=               # Secreto para proteger el endpoint de sincronización
+MERCADO_PUBLICO_TICKET=tu_ticket
 ```
-
-Para generar un valor seguro para `CRON_SECRET`:
-
-```bash
-openssl rand -hex 32
-```
-
-**4. Ejecutar en desarrollo**
 
 ```bash
 npm run dev
 ```
 
-Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
+Abre [http://localhost:3000](http://localhost:3000).
 
 ## Comandos
 
@@ -116,8 +101,10 @@ npm run build        # Build de producción
 npm run lint         # ESLint
 ```
 
-## Fuente de datos
-
-Los datos provienen de la API pública de Mercado Público (`api.mercadopublico.cl`). Actualmente el dashboard usa datos simulados — la integración real requiere un ticket de API y una base de datos PostgreSQL para almacenar históricos.
+## Aviso
 
 Esta plataforma no es un producto oficial de ChileCompra ni del Gobierno de Chile.
+
+## Licencia
+
+MIT
