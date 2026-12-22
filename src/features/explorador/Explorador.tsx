@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Barras } from "./Barras";
@@ -111,7 +112,7 @@ export function Explorador() {
   return (
     <div className={s.raiz}>
       <header className={s.cabecera}>
-        <a href="/prototipo" className={s.marca}>Compras Transparentes</a>
+        <Link href="/" className={s.marca}>Compras Transparentes</Link>
         <Buscador indice={i} empresas={empresas.dato} alElegir={elegir} />
       </header>
 

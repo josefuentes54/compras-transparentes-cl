@@ -1,112 +1,55 @@
 # Compras Transparentes
 
-Plataforma de transparencia y análisis de compras públicas del Estado de Chile. Visualiza licitaciones, detecta anomalías y compara el desempeño de organismos usando datos de la [API oficial de ChileCompra](https://www.chilecompra.cl/api/).
+Explorador de las compras públicas del Estado de Chile, hecho con los [datos abiertos de ChileCompra](https://datos-abiertos.chilecompra.cl/descargas). Muestra solo datos oficiales: lo que no se puede calcular con ellos, no aparece.
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
-![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss)
+## Qué se puede ver
 
----
+- Cuánto compra el Estado cada mes y cómo cambia durante el año.
+- En qué gasta: todos los rubros oficiales, con sus subrubros y categorías.
+- Dónde, cómo (licitación, trato directo, Compra Ágil, convenio marco), quién compra y quién vende.
+- Cuántos oferentes compiten en las licitaciones públicas.
+- Las órdenes de compra, con enlace a Mercado Público.
 
-## Secciones
+Todo se filtra tocando los datos o con el buscador, y cada vista tiene su propio enlace.
 
-| Sección | Para quién | Qué muestra |
-|---|---|---|
-| **Oportunidades** | Proveedores | Licitaciones abiertas filtradas por rubro y región |
-| **Mi Rubro** | Proveedores | Quién compra, quién gana, precios históricos por categoría |
-| **Transparencia** | Periodistas | Concentración de proveedores, tratos directos, licitaciones con un solo oferente |
-| **Gestión** | Funcionarios | Benchmarking entre organismos: días de adjudicación, MiPymes, eficiencia |
-| **Ciudadanía** | Ciudadanos | En qué gasta cada municipalidad |
-| **Sectores** | Todos | Vista panorámica por sector del Estado |
+## Cómo se calculan los datos
 
-## Stack
+`scripts/preparar_datos.py` lee los archivos mensuales de órdenes de compra y licitaciones y genera los JSON que usa la página. No hay base de datos ni servidor propio.
 
-| | |
-|---|---|
-| Framework | Next.js 16 (App Router) |
-| Lenguaje | TypeScript 5 |
-| Estilos | Tailwind CSS 4 |
-| Gráficos | Recharts |
-| Base de datos | PostgreSQL vía Neon |
-| ORM | Drizzle ORM |
-| Deploy | Vercel |
-
-## Estructura
-
-```
-src/
-├── app/
-│   ├── globals.css
-│   ├── layout.tsx
-│   └── page.tsx           # Shell principal con navegación por tabs
-│
-├── components/
-│   ├── common/            # AnimNum, Stat, Badge, Section, ChartTooltip
-│   └── layout/            # Header, NavBar, Footer
-│
-├── features/              # Un directorio por sección del dashboard
-│   ├── inicio/
-│   ├── oportunidades/
-│   ├── mi-rubro/
-│   ├── transparencia/
-│   ├── gestion/
-│   ├── ciudadania/
-│   └── sectores/
-│
-└── lib/
-    ├── data.ts            # Datos simulados (reemplazar con API real)
-    ├── tokens.ts          # Design tokens Apple HIG
-    └── types.ts           # Tipos TypeScript compartidos
-```
+- Cada orden cuenta completa en el rubro de su línea de mayor monto. Los montos incluyen impuestos.
+- Quedan fuera de los totales las órdenes que ChileCompra marca como erróneas y las que superan 10 veces el tope legal de su tipo de compra. La página informa cuántas son.
+- No se publican nombres de personas naturales ni los textos libres de las órdenes.
+- La competencia se mide solo en licitaciones públicas ya adjudicadas.
 
 ## Instalación
 
-### Requisitos previos
-
-- [Node.js](https://nodejs.org/) 18 o superior
-- [npm](https://www.npmjs.com/) 9 o superior
-- Una base de datos PostgreSQL (recomendado: [Neon](https://neon.tech) o [Supabase](https://supabase.com) — ambos tienen plan gratuito)
-- Ticket de API de Mercado Público ([solicitar aquí](https://api.mercadopublico.cl/modules/IniciarSesion.aspx))
-
-### Pasos
-
-**1. Clonar el repositorio**
+Requisitos: [Node.js](https://nodejs.org/) 20.9 o superior y Python 3.12 o superior (sin paquetes adicionales).
 
 ```bash
 git clone https://github.com/josefuentes54/compras-transparentes-cl.git
 cd compras-transparentes-cl
-```
-
-**2. Instalar dependencias**
-
-```bash
 npm install
 ```
 
-**3. Configurar variables de entorno**
+Los datos no vienen en el repositorio. Descarga los meses que quieras (unos 100 MB cada uno) en una carpeta con esta forma:
 
-El proyecto incluye un archivo `.env` con las variables necesarias. Ábrelo y completa los valores:
-
-```bash
-# Abre .env y completa:
-MERCADO_PUBLICO_TICKET=   # Tu ticket de la API de Mercado Público
-DATABASE_URL=              # URL de conexión a PostgreSQL
-CRON_SECRET=               # Secreto para proteger el endpoint de sincronización
+```
+datos/
+├── oc/2026-11.zip     # https://transparenciachc.blob.core.windows.net/oc-da/2026-11.zip
+├── lic/2026-11.zip    # https://transparenciachc.blob.core.windows.net/lic-da/2026-11.zip
+└── err/err.csv        # https://transparenciachc.blob.core.windows.net/oc-da/hist_OC_erroneas.csv
 ```
 
-Para generar un valor seguro para `CRON_SECRET`:
+En el origen, los meses de un dígito van sin cero (`2026-1.zip`); en tu carpeta, con cero (`2026-01.zip`). Luego:
 
 ```bash
-openssl rand -hex 32
-```
-
-**4. Ejecutar en desarrollo**
-
-```bash
+python scripts/preparar_datos.py datos public/data
 npm run dev
 ```
 
-Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
+Abre [http://localhost:3000](http://localhost:3000).
+
+El script guarda `ids.json` en la carpeta de datos. Consérvalo: mantiene estables los enlaces a organismos y empresas.
 
 ## Comandos
 
@@ -116,8 +59,19 @@ npm run build        # Build de producción
 npm run lint         # ESLint
 ```
 
-## Fuente de datos
+## Estructura
 
-Los datos provienen de la API pública de Mercado Público (`api.mercadopublico.cl`). Actualmente el dashboard usa datos simulados — la integración real requiere un ticket de API y una base de datos PostgreSQL para almacenar históricos.
+```
+scripts/preparar_datos.py    # De los archivos de ChileCompra a los JSON de la página
+src/app/                     # Página y estilos base
+src/features/explorador/     # Vistas, gráficos, buscador y lectura de datos
+src/lib/mercadopublico.ts    # Cliente de la API de Mercado Público (aún sin uso)
+```
+
+## Aviso
 
 Esta plataforma no es un producto oficial de ChileCompra ni del Gobierno de Chile.
+
+## Licencia
+
+MIT
