@@ -17,7 +17,11 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
-RUT_EMPRESA_MIN = 50_000_000  # bajo este número, el RUT es de una persona natural
+# Bajo 50 millones el RUT es de una persona natural; entre 50 y 58 hay sucesiones,
+# comunidades y sociedades de hecho, que suelen llevar nombres de personas.
+RUT_EMPRESA = range(59_000_000, 100_000_000)
+RUT_FORMATO = re.compile(r"(\d{1,2}(?:\.?\d{3}){2})-([\dkK])")
+NOMBRE_DE_PERSONAS = re.compile(r"\b(sucesion|suc|comunidad|y otr[oa]s?)\b")
 SHARDS = 128
 TOP = 3000
 
@@ -67,9 +71,22 @@ def numero(s):
         return 0.0
 
 
-def es_empresa(rut):
-    d = re.sub(r"\D", "", rut.split("-")[0])
-    return bool(d) and int(d) >= RUT_EMPRESA_MIN
+def digito_verificador(n):
+    suma = sum(int(d) * (2 + i % 6) for i, d in enumerate(reversed(str(n))))
+    return "0k987654321"[suma % 11]
+
+
+def es_empresa(rut, nombre):
+    """Ante la duda responde False: el proveedor queda sin nombre."""
+    m = RUT_FORMATO.fullmatch(rut.strip())
+    if not m:
+        return False
+    n = int(m[1].replace(".", ""))
+    return (
+        n in RUT_EMPRESA
+        and digito_verificador(n) == m[2].lower()
+        and not NOMBRE_DE_PERSONAS.search(plano(nombre))
+    )
 
 
 def modo(f):
@@ -112,7 +129,7 @@ def main(origen, destino, periodo):
             a = titulo(vacio(f["RubroN1"])) or "Sin clasificar"
             b = titulo(vacio(f["RubroN2"])) or "Sin clasificar"
             c = titulo(vacio(f["RubroN3"])) or "Sin clasificar"
-            prov = provs(f["CodigoProveedor"], titulo(f["NombreProveedor"])) if es_empresa(f["RutSucursal"]) else -1
+            prov = provs(f["CodigoProveedor"], titulo(f["NombreProveedor"])) if es_empresa(f["RutSucursal"], f["NombreProveedor"]) else -1
             sector = vacio(f["sector"]) or "Otros"
             ordenes[cod] = [
                 cod, int(f["FechaEnvio"][8:10]),
