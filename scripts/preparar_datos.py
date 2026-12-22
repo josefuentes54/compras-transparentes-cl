@@ -1,7 +1,7 @@
-"""Convierte un archivo mensual de órdenes de compra de ChileCompra en los JSON del explorador.
+"""Convierte los archivos mensuales de órdenes de compra y licitaciones de ChileCompra en los JSON del explorador.
 
-Uso: python scripts/preparar_datos.py <oc.zip> <public/data> <AAAA-MM>
-Fuente: https://transparenciachc.blob.core.windows.net/oc-da/AAAA-M.zip
+Uso: python scripts/preparar_datos.py <oc.zip> <lic.zip> <public/data> <AAAA-MM>
+Fuente: https://transparenciachc.blob.core.windows.net/{oc-da,lic-da}/AAAA-M.zip
 
 Cada orden se asigna al rubro de su línea de mayor monto, para que los totales sumen.
 No se publican nombres de personas naturales ni los textos libres de la orden, que
@@ -14,7 +14,7 @@ import re
 import sys
 import unicodedata
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 # Bajo 50 millones el RUT es de una persona natural; entre 50 y 58 hay sucesiones,
@@ -109,10 +109,7 @@ class Indice:
         return self.pos[clave]
 
 
-def main(origen, destino, periodo):
-    sys.stdout.reconfigure(encoding="utf-8")
-    orgs, provs, prods, n1, n2, n3 = (Indice() for _ in range(6))
-    ordenes, mayor = {}, {}
+def leer(origen):
     z = zipfile.ZipFile(origen)
     with io.TextIOWrapper(z.open(z.namelist()[0]), encoding="latin-1", newline="") as t:
         lector = csv.reader(t, delimiter=";")
@@ -120,24 +117,57 @@ def main(origen, destino, periodo):
         for fila in lector:
             if len(fila) != len(cab):
                 raise SystemExit(f"Fila con {len(fila)} columnas; se esperaban {len(cab)}")
-            f = dict(zip(cab, fila))
-            cod, linea = f["Codigo"], numero(f["totalLineaNeto"])
-            if cod in mayor and linea <= mayor[cod]:
-                continue
-            mayor[cod] = linea
-            vacio = lambda s: "" if s in ("", "NA") else s  # noqa: E731
-            a = titulo(vacio(f["RubroN1"])) or "Sin clasificar"
-            b = titulo(vacio(f["RubroN2"])) or "Sin clasificar"
-            c = titulo(vacio(f["RubroN3"])) or "Sin clasificar"
-            prov = provs(f["CodigoProveedor"], titulo(f["NombreProveedor"])) if es_empresa(f["RutSucursal"], f["NombreProveedor"]) else -1
-            sector = vacio(f["sector"]) or "Otros"
-            ordenes[cod] = [
-                cod, int(f["FechaEnvio"][8:10]),
-                orgs(plano(organismo(f["OrganismoPublico"])), [organismo(f["OrganismoPublico"]), sector]),
-                region(f["RegionUnidadCompra"]), modo(f), n1(a, a), n2((a, b), b), n3((a, b, c), c),
-                prods(f["codigoProductoONU"], titulo(f["NombreroductoGenerico"])), prov,
-                round(numero(f["MontoTotalOC_PesosChilenos"])),
-            ]
+            yield dict(zip(cab, fila))
+
+
+def licitaciones(origen, orgs, n1, n2):
+    """Cuenta las licitaciones públicas adjudicadas por número de oferentes.
+
+    Filas [organismo, región, rubro, n2, oferentes, cantidad]; -1 si no aparece en las órdenes.
+    No usa los montos adjudicados: el archivo trae valores imposibles.
+    """
+    fichas, rubros = {}, defaultdict(dict)
+    for f in leer(origen):
+        if not plano(f["Tipo de Adquisicion"]).startswith("licitacion publica"):
+            continue
+        cod = f["CodigoExterno"]
+        fichas.setdefault(cod, f)
+        rubros[cod][f["Codigoitem"]] = (plano(titulo(f["Rubro1"])), plano(titulo(f["Rubro2"])))
+    cuenta = Counter()
+    for cod, f in fichas.items():
+        if f["Estado"] != "Adjudicada":
+            continue
+        a, b = Counter(rubros[cod].values()).most_common(1)[0][0]
+        cuenta[(
+            orgs.pos.get(plano(organismo(f["NombreOrganismo"])), -1), region(f["RegionUnidad"]),
+            n1.pos.get(a, -1), n2.pos.get((a, b), -1), int(f["NumeroOferentes"]),
+        )] += 1
+    return {"publicadas": len(fichas), "filas": [[*k, v] for k, v in sorted(cuenta.items())]}
+
+
+def main(origen, origen_lic, destino, periodo):
+    sys.stdout.reconfigure(encoding="utf-8")
+    orgs, provs, prods, n1, n2, n3 = (Indice() for _ in range(6))
+    ordenes, mayor = {}, {}
+    for f in leer(origen):
+        cod, linea = f["Codigo"], numero(f["totalLineaNeto"])
+        if cod in mayor and linea <= mayor[cod]:
+            continue
+        mayor[cod] = linea
+        vacio = lambda s: "" if s in ("", "NA") else s  # noqa: E731
+        a = titulo(vacio(f["RubroN1"])) or "Sin clasificar"
+        b = titulo(vacio(f["RubroN2"])) or "Sin clasificar"
+        c = titulo(vacio(f["RubroN3"])) or "Sin clasificar"
+        empresa = es_empresa(f["RutSucursal"], f["NombreProveedor"])
+        prov = provs(f["CodigoProveedor"], titulo(f["NombreProveedor"])) if empresa else -1
+        sector = vacio(f["sector"]) or "Otros"
+        ordenes[cod] = [
+            cod, int(f["FechaEnvio"][8:10]),
+            orgs(plano(organismo(f["OrganismoPublico"])), [organismo(f["OrganismoPublico"]), sector]),
+            region(f["RegionUnidadCompra"]), modo(f), n1(plano(a), a), n2((plano(a), plano(b)), b), n3((plano(a), plano(b), plano(c)), c),
+            prods(f["codigoProductoONU"], titulo(f["NombreroductoGenerico"])), prov,
+            round(numero(f["MontoTotalOC_PesosChilenos"])),
+        ]
 
     destino = Path(destino)
     for sub in ("rubro", "org", "emp"):
@@ -161,6 +191,8 @@ def main(origen, destino, periodo):
         "regiones": [r for r, _ in REGIONES], "modos": MODOS,
         "rubros": n1.valores, "organismos": orgs.valores,
     })
+    lic = licitaciones(origen_lic, orgs, n1, n2)
+    guardar("licitaciones.json", lic["filas"])
     guardar("empresas.json", provs.valores)
     guardar("productos.json", prods.valores)
     guardar("cubo.json", cubo(todas, 5))
@@ -180,9 +212,12 @@ def main(origen, destino, periodo):
         for k, filas in por[tipo].items():
             guardar(f"{tipo}/{k}.json", filas)
     print(f"{len(todas)} órdenes, {len(orgs.valores)} organismos, {len(provs.valores)} empresas, {len(n1.valores)} rubros")
+    adj = sum(x[-1] for x in lic["filas"])
+    sin_org, sin_rubro = (sum(x[-1] for x in lic["filas"] if x[i] < 0) for i in (0, 2))
+    print(f"{lic['publicadas']} licitaciones públicas, {adj} adjudicadas ({sin_org} sin organismo, {sin_rubro} sin rubro)")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         raise SystemExit(__doc__)
     main(*sys.argv[1:])

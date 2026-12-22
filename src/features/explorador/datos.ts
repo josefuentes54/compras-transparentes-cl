@@ -128,6 +128,28 @@ export function filtrarOrdenes(ordenes: Orden[], f: Filtros): Orden[] {
   );
 }
 
+/** [organismo, región, rubro, n2, oferentes, cantidad] */
+export type FilaLicitacion = [number, number, number, number, number, number];
+
+const TRAMOS: [nombre: string, hasta: number][] = [
+  ["1 oferente", 1], ["2", 2], ["3", 3], ["4 o 5", 5], ["6 a 10", 10], ["11 o más", Infinity],
+];
+
+/** Licitaciones adjudicadas por tramo de oferentes, con los filtros que les aplican. */
+export function competencia(filas: FilaLicitacion[], f: Filtros): { id: number; nombre: string; monto: number; ordenes: number }[] {
+  const tramos = TRAMOS.map(([nombre], id) => ({ id, nombre, monto: 0, ordenes: 0 }));
+  for (const [org, region, rubro, n2, oferentes, cantidad] of filas) {
+    if (f.org !== undefined && f.org !== org) continue;
+    if (f.region !== undefined && f.region !== region) continue;
+    if (f.rubro !== undefined && f.rubro !== rubro) continue;
+    if (f.n2 !== undefined && f.n2 !== n2) continue;
+    const t = tramos[TRAMOS.findIndex(([, hasta]) => oferentes <= hasta)];
+    t.monto += cantidad;
+    t.ordenes += cantidad;
+  }
+  return tramos;
+}
+
 const n = (v: number, d: number) => v.toLocaleString("es-CL", { maximumFractionDigits: d });
 
 /** Pesos en palabras, con los nombres que se usan en Chile (1 billón = un millón de millones). */

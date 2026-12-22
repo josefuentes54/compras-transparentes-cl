@@ -11,9 +11,11 @@ type Props = {
   /** Cuántas filas mostrar antes de "Ver más"; sin valor, se muestran todas. */
   inicial?: number;
   compacta?: boolean;
+  /** Cómo escribir el valor; por defecto, en pesos. */
+  valor?: (v: number) => string;
 };
 
-export function Barras({ items, total, elegido, alElegir, inicial, compacta }: Props) {
+export function Barras({ items, total, elegido, alElegir, inicial, compacta, valor = pesos }: Props) {
   const [extra, setExtra] = useState(0);
   const limite = inicial ? inicial + extra : items.length;
   const visibles = items.slice(0, limite);
@@ -34,7 +36,7 @@ export function Barras({ items, total, elegido, alElegir, inicial, compacta }: P
             >
               <span className={s.barraNombre}>{i.nombre}</span>
               <span className={s.barraValor}>
-                {pesos(i.monto)}
+                {valor(i.monto)}
                 <small>{elegido === undefined ? porcentaje(i.monto, total) : ""}</small>
               </span>
               <span className={s.riel}>

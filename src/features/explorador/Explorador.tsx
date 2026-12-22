@@ -6,12 +6,13 @@ import { Barras } from "./Barras";
 import { Buscador } from "./Buscador";
 import { Mosaico, type Item } from "./Mosaico";
 import {
-  DIMENSIONES, entero, filtrarOrdenes, nombrePeriodo, pesos, porcentaje, resumir, useDatos,
-  type DetalleRubro, type Dimension, type FilaCubo, type Filtros, type Indice, type Orden, type Suma,
+  competencia, DIMENSIONES, entero, filtrarOrdenes, nombrePeriodo, pesos, porcentaje, resumir, useDatos,
+  type DetalleRubro, type Dimension, type FilaCubo, type FilaLicitacion, type Filtros, type Indice, type Orden, type Suma,
 } from "./datos";
 import s from "./explorador.module.css";
 
 const SHARDS = 128;
+const LICITACION_PUBLICA = 0;
 const TRATO_DIRECTO = 1;
 const URL_ORDEN = "https://www.mercadopublico.cl/PurchaseOrder/Modules/PO/DetailsPurchaseOrder.aspx?codigoOC=";
 
@@ -231,6 +232,9 @@ function Paneles({ indice, filtros, resumen, detalle, nombreDe, elegir, quitar }
       {filtros.emp === undefined && filtros.org === undefined && (
         <div className={s.ancho}><Vendedores resumen={resumen} nombreDe={nombreDe} elegir={elegir} /></div>
       )}
+      {filtros.emp === undefined && (filtros.modo ?? LICITACION_PUBLICA) === LICITACION_PUBLICA && (
+        <Competencia indice={indice} filtros={filtros} />
+      )}
       <Compras indice={indice} filtros={filtros} nombreDe={nombreDe} />
     </div>
   );
@@ -242,6 +246,32 @@ function Vendedores({ resumen, nombreDe, elegir }: Pick<PanelesProps, "resumen" 
       <h2>¿Quién vende?</h2>
       <Barras items={ordenar(resumen.emp, (id) => nombreDe("emp", id))} total={resumen.total.monto} inicial={8}
         alElegir={(id) => elegir("emp", id)} />
+    </section>
+  );
+}
+
+function Competencia({ indice, filtros }: Pick<PanelesProps, "indice" | "filtros">) {
+  const { dato, error } = useDatos<FilaLicitacion[]>("licitaciones.json");
+  const tramos = useMemo(() => (dato ? competencia(dato, filtros) : null), [dato, filtros]);
+  const total = tramos?.reduce((a, t) => a + t.ordenes, 0) ?? 0;
+  return (
+    <section className={`${s.panel} ${s.ancho}`}>
+      <h2>¿Cuántos compiten por cada licitación?</h2>
+      {error ? (
+        <p className={s.vacio}>No pudimos cargar las licitaciones. Recarga la página para reintentar.</p>
+      ) : !tramos ? (
+        <p className={s.vacio} role="status">Cargando licitaciones…</p>
+      ) : !total ? (
+        <p className={s.vacio}>No hay licitaciones ya adjudicadas con estos filtros.</p>
+      ) : (
+        <>
+          <p className={s.nota}>
+            En el {porcentaje(tramos[0].ordenes, total)} de los casos se presentó un solo oferente. Son las {entero(total)}{" "}
+            licitaciones públicas publicadas en {nombrePeriodo(indice.periodo)} que ya se adjudicaron; las que tardan más aún no están.
+          </p>
+          <Barras items={tramos} total={total} valor={entero} />
+        </>
+      )}
     </section>
   );
 }

@@ -124,6 +124,7 @@
   background: none; font-weight: 600 !important;
 }
 .mas:hover { background: var(--tinta); color: #fff !important; }
+.nota { max-width: 70ch; margin-bottom: 12px; color: var(--tinta-2); }
 .vacio { padding: 12px 0; color: var(--tinta-2); }
 
 .compras li + li { border-top: 1px solid var(--linea); }
