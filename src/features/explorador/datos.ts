@@ -1,9 +1,19 @@
 import { useEffect, useState } from "react";
 
-export type Indice = {
+export type Mes = {
   periodo: string;
   ordenes: number;
   monto: number;
+  /** Último día con órdenes. */
+  hasta: number;
+  /** Órdenes excluidas por errores: marcadas por ChileCompra o sobre 10 veces su tope legal. */
+  fuera: { chilecompra: number; tope: number };
+};
+
+export type Indice = {
+  meses: Mes[];
+  /** Cantidad de archivos en que se reparten las empresas. */
+  grupos: number;
   regiones: string[];
   modos: string[];
   rubros: string[];
@@ -130,6 +140,33 @@ export function filtrarOrdenes(ordenes: Orden[], f: Filtros): Orden[] {
 
 /** [organismo, región, rubro, n2, oferentes, cantidad] */
 export type FilaLicitacion = [number, number, number, number, number, number];
+
+/** [mes, región, modo, rubro, n2, organismo, empresa, monto, cantidad]; -2: el archivo no lo distingue. */
+export type FilaSerie = number[];
+
+/** El archivo más chico que distingue todos los filtros puestos. */
+export function rutaSerie(f: Filtros, grupos: number): string {
+  if (f.emp !== undefined) return `serie/emp/${f.emp % grupos}.json`;
+  if (f.org !== undefined) return `serie/org/${f.org}.json`;
+  if (f.rubro !== undefined) return `serie/rubro/${f.rubro}.json`;
+  return "serie/global.json";
+}
+
+export function porMes(filas: FilaSerie[], f: Filtros, meses: number): Suma[] {
+  const r = Array.from({ length: meses }, () => ({ monto: 0, ordenes: 0 }));
+  const filtro = [f.region, f.modo, f.rubro, f.n2, f.org, f.emp];
+  for (const fila of filas) {
+    if (filtro.some((v, i) => v !== undefined && v !== fila[i + 1])) continue;
+    r[fila[0]].monto += fila[7];
+    r[fila[0]].ordenes += fila[8];
+  }
+  return r;
+}
+
+/** Un mes está completo si ya hay datos de uno posterior. */
+export function mesPorDefecto(meses: Mes[]): number {
+  return Math.max(meses.length - 2, 0);
+}
 
 const TRAMOS: [nombre: string, hasta: number][] = [
   ["1 oferente", 1], ["2", 2], ["3", 3], ["4 o 5", 5], ["6 a 10", 10], ["11 o más", Infinity],

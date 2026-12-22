@@ -4,14 +4,14 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Barras } from "./Barras";
 import { Buscador } from "./Buscador";
+import { Evolucion } from "./Evolucion";
 import { Mosaico, type Item } from "./Mosaico";
 import {
-  competencia, DIMENSIONES, entero, filtrarOrdenes, nombrePeriodo, pesos, porcentaje, resumir, useDatos,
-  type DetalleRubro, type Dimension, type FilaCubo, type FilaLicitacion, type Filtros, type Indice, type Orden, type Suma,
+  competencia, DIMENSIONES, entero, filtrarOrdenes, mesPorDefecto, nombrePeriodo, pesos, porcentaje, resumir, useDatos,
+  type DetalleRubro, type Dimension, type FilaCubo, type FilaLicitacion, type Filtros, type Indice, type Mes, type Orden, type Suma,
 } from "./datos";
 import s from "./explorador.module.css";
 
-const SHARDS = 128;
 const LICITACION_PUBLICA = 0;
 const TRATO_DIRECTO = 1;
 const URL_ORDEN = "https://www.mercadopublico.cl/PurchaseOrder/Modules/PO/DetailsPurchaseOrder.aspx?codigoOC=";
@@ -26,8 +26,9 @@ function leerFiltros(params: { get(k: string): string | null }): Filtros {
   return f;
 }
 
-function aplicar(f: Filtros) {
+function aplicar(f: Filtros, periodo: string | null) {
   const q = new URLSearchParams();
+  if (periodo) q.set("mes", periodo);
   for (const d of DIMENSIONES) if (f[d] !== undefined) q.set(d, String(f[d]));
   window.history.pushState(null, "", q.size ? `?${q}` : window.location.pathname);
 }
@@ -39,14 +40,17 @@ export function Explorador() {
   const params = useSearchParams();
   const filtros = useMemo(() => leerFiltros(params), [params]);
   const indice = useDatos<Indice>("indice.json");
-  const cubo = useDatos<FilaCubo[]>("cubo.json");
+  const meses = indice.dato?.meses;
+  const pedido = params.get("mes");
+  const mes = meses && (meses.find((m) => m.periodo === pedido) ?? meses[mesPorDefecto(meses)]);
+  const cubo = useDatos<FilaCubo[]>(mes && filtros.rubro === undefined ? `${mes.periodo}/cubo.json` : null);
   const empresas = useDatos<string[]>("empresas.json");
-  const rubro = useDatos<DetalleRubro>(filtros.rubro === undefined ? null : `rubro/${filtros.rubro}.json`);
+  const rubro = useDatos<DetalleRubro>(mes && filtros.rubro !== undefined ? `${mes.periodo}/rubro/${filtros.rubro}.json` : null);
 
   const filas = filtros.rubro === undefined ? cubo.dato : rubro.dato?.filas;
   const actual = useMemo(
-    () => (filas ? { resumen: resumir(filas, filtros), filtros, detalle: rubro.dato } : null),
-    [filas, filtros, rubro.dato]
+    () => (filas && mes ? { resumen: resumir(filas, filtros), filtros, mes, detalle: rubro.dato } : null),
+    [filas, filtros, mes, rubro.dato]
   );
   // Mientras carga el detalle de un rubro se sigue mostrando la vista anterior, sin parpadeo.
   const [ultima, setUltima] = useState(actual);
@@ -67,7 +71,7 @@ export function Explorador() {
   }
 
   const i = indice.dato;
-  if (!i) return <div className={s.raiz}><div className={s.aviso} role="status">Cargando las compras del Estado…</div></div>;
+  if (!i || !mes) return <div className={s.raiz}><div className={s.aviso} role="status">Cargando las compras del Estado…</div></div>;
 
   const nombreDe = (d: Dimension, id: number): string => {
     if (d === "org") return i.organismos[id]?.[0] ?? "Organismo";
@@ -77,18 +81,19 @@ export function Explorador() {
     if (d === "n2") return (rubro.dato ?? vista?.detalle)?.n2[id] ?? "Subrubro";
     return id < 0 ? "Personas naturales y otros" : empresas.dato?.[id] ?? "…";
   };
+  const ir = (f: Filtros) => aplicar(f, pedido);
   const elegir = (d: Dimension, id: number) => {
     const f = { ...filtros };
     if (f[d] === id) delete f[d];
     else f[d] = id;
     if (d === "rubro") delete f.n2;
-    aplicar(f);
+    ir(f);
   };
   const quitar = (d: Dimension) => {
     const f = { ...filtros };
     delete f[d];
     if (d === "rubro") delete f.n2;
-    aplicar(f);
+    ir(f);
   };
   const activos = DIMENSIONES.filter((d) => filtros[d] !== undefined);
 
@@ -113,11 +118,11 @@ export function Explorador() {
       <main className={s.contenido} aria-busy={!actual}>
         <section className={s.portada}>
           <h1>
-            {sujeto} {verbo} <mark>{t ? pesos(t.monto) : "…"}</mark> en {nombrePeriodo(i.periodo)}
+            {sujeto} {verbo} <mark>{t && actual ? pesos(t.monto) : "…"}</mark> en {nombrePeriodo(mes.periodo)}
           </h1>
           <p className={s.bajada}>
-            {t
-              ? `${alcance.length ? `Solo ${alcance.join(", ")}. ` : ""}Son ${entero(t.ordenes)} órdenes de compra.${
+            {t && actual
+              ? `${incompleto(i.meses, mes) ? `Datos hasta el ${mes.hasta} de ${nombreMes(mes)}. ` : ""}${alcance.length ? `Solo ${alcance.join(", ")}. ` : ""}Son ${entero(t.ordenes)} órdenes de compra.${
                   filtros.modo === undefined && t.monto
                     ? ` ${porcentaje(resumen?.modo.get(TRATO_DIRECTO)?.monto ?? 0, t.monto)} del monto fue por trato directo, sin licitación.`
                     : ""
@@ -132,15 +137,17 @@ export function Explorador() {
               </button>
             ))}
             {activos.length > 1 && (
-              <button type="button" className={s.limpiar} onClick={() => aplicar({})}>Quitar todos</button>
+              <button type="button" className={s.limpiar} onClick={() => ir({})}>Quitar todos</button>
             )}
             {!activos.length && <span className={s.pista}>Toca cualquier dato para filtrar toda la página.</span>}
           </div>
         </section>
 
+        <Evolucion indice={i} filtros={filtros} elegido={mes} alElegir={(m) => aplicar(filtros, m.periodo)} />
+
         {vista && (
           <Paneles
-            indice={i} filtros={vista.filtros} resumen={vista.resumen} detalle={vista.detalle}
+            indice={i} mes={vista.mes} filtros={vista.filtros} resumen={vista.resumen} detalle={vista.detalle}
             nombreDe={nombreDe} elegir={elegir} quitar={quitar}
           />
         )}
@@ -149,8 +156,9 @@ export function Explorador() {
       <footer className={s.pie}>
         <p>
           Fuente: <a href="https://datos-abiertos.chilecompra.cl/descargas">Datos Abiertos, Dirección ChileCompra</a>.
-          Prototipo con {nombrePeriodo(i.periodo)}. Los montos incluyen impuestos y aún no excluyen las órdenes que
-          ChileCompra marca con errores.
+          Los montos incluyen impuestos. En {nombrePeriodo(mes.periodo)} dejamos fuera de los totales{" "}
+          {mes.fuera.chilecompra + mes.fuera.tope} órdenes con montos erróneos (marcadas por ChileCompra:{" "}
+          {mes.fuera.chilecompra}; sobre 10 veces el tope legal de su tipo de compra: {mes.fuera.tope}).
         </p>
         <p>Cada orden se cuenta en el rubro de su línea de mayor monto. No mostramos nombres de personas naturales.</p>
       </footer>
@@ -158,8 +166,12 @@ export function Explorador() {
   );
 }
 
+const nombreMes = (m: Mes) => nombrePeriodo(m.periodo).split(" ")[0];
+const incompleto = (meses: Mes[], m: Mes) => m === meses[meses.length - 1];
+
 type PanelesProps = {
   indice: Indice;
+  mes: Mes;
   filtros: Filtros;
   resumen: ReturnType<typeof resumir>;
   detalle: DetalleRubro | null;
@@ -168,7 +180,7 @@ type PanelesProps = {
   quitar: (d: Dimension) => void;
 };
 
-function Paneles({ indice, filtros, resumen, detalle, nombreDe, elegir, quitar }: PanelesProps) {
+function Paneles({ indice, mes, filtros, resumen, detalle, nombreDe, elegir, quitar }: PanelesProps) {
   // En pantallas angostas las cajas no alcanzan a mostrar su nombre: se parte por la lista.
   // Paneles solo se monta en el navegador, cuando ya hay datos.
   const [lista, setLista] = useState(() => window.matchMedia("(max-width: 700px)").matches);
@@ -233,9 +245,9 @@ function Paneles({ indice, filtros, resumen, detalle, nombreDe, elegir, quitar }
         <div className={s.ancho}><Vendedores resumen={resumen} nombreDe={nombreDe} elegir={elegir} /></div>
       )}
       {filtros.emp === undefined && (filtros.modo ?? LICITACION_PUBLICA) === LICITACION_PUBLICA && (
-        <Competencia indice={indice} filtros={filtros} />
+        <Competencia mes={mes} filtros={filtros} />
       )}
-      <Compras indice={indice} filtros={filtros} nombreDe={nombreDe} />
+      <Compras indice={indice} mes={mes} filtros={filtros} nombreDe={nombreDe} />
     </div>
   );
 }
@@ -250,8 +262,8 @@ function Vendedores({ resumen, nombreDe, elegir }: Pick<PanelesProps, "resumen" 
   );
 }
 
-function Competencia({ indice, filtros }: Pick<PanelesProps, "indice" | "filtros">) {
-  const { dato, error } = useDatos<FilaLicitacion[]>("licitaciones.json");
+function Competencia({ mes, filtros }: Pick<PanelesProps, "mes" | "filtros">) {
+  const { dato, error } = useDatos<FilaLicitacion[]>(`${mes.periodo}/licitaciones.json`);
   const tramos = useMemo(() => (dato ? competencia(dato, filtros) : null), [dato, filtros]);
   const total = tramos?.reduce((a, t) => a + t.ordenes, 0) ?? 0;
   return (
@@ -267,7 +279,7 @@ function Competencia({ indice, filtros }: Pick<PanelesProps, "indice" | "filtros
         <>
           <p className={s.nota}>
             En el {porcentaje(tramos[0].ordenes, total)} de los casos se presentó un solo oferente. Son las {entero(total)}{" "}
-            licitaciones públicas publicadas en {nombrePeriodo(indice.periodo)} que ya se adjudicaron; las que tardan más aún no están.
+            licitaciones públicas publicadas en {nombrePeriodo(mes.periodo)} que ya se adjudicaron; las que tardan más aún no están.
           </p>
           <Barras items={tramos} total={total} valor={entero} />
         </>
@@ -276,17 +288,16 @@ function Competencia({ indice, filtros }: Pick<PanelesProps, "indice" | "filtros
   );
 }
 
-function Compras({ indice, filtros, nombreDe }: Pick<PanelesProps, "indice" | "filtros" | "nombreDe">) {
+function Compras({ indice, mes, filtros, nombreDe }: Pick<PanelesProps, "indice" | "mes" | "filtros" | "nombreDe">) {
   const [cuantas, setCuantas] = useState(10);
   const completa = filtros.org !== undefined || filtros.emp !== undefined;
   const ruta =
-    filtros.emp !== undefined ? `emp/${filtros.emp % SHARDS}.json`
-    : filtros.org !== undefined ? `org/${filtros.org}.json`
-    : "mayores.json";
+    filtros.emp !== undefined ? `${mes.periodo}/emp/${filtros.emp % indice.grupos}.json`
+    : filtros.org !== undefined ? `${mes.periodo}/org/${filtros.org}.json`
+    : `${mes.periodo}/mayores.json`;
   const ordenes = useDatos<Orden[]>(ruta);
   const productos = useDatos<string[]>("productos.json");
   const filtradas = useMemo(() => (ordenes.dato ? filtrarOrdenes(ordenes.dato, filtros) : null), [ordenes.dato, filtros]);
-  const mes = nombrePeriodo(indice.periodo).split(" ")[0];
 
   return (
     <section className={`${s.panel} ${s.ancho}`}>
@@ -311,7 +322,7 @@ function Compras({ indice, filtros, nombreDe }: Pick<PanelesProps, "indice" | "f
                   <span className={s.compraQuien}>
                     {nombreDe("org", o[2])} a {o[9] < 0 ? "una persona natural u otro proveedor" : nombreDe("emp", o[9])}
                   </span>
-                  <span className={s.compraDato}>{o[1]} de {mes}, {indice.modos[o[4]].toLowerCase()}</span>
+                  <span className={s.compraDato}>{o[1]} de {nombreMes(mes)}, {indice.modos[o[4]].toLowerCase()}</span>
                 </a>
               </li>
             ))}
