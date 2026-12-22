@@ -45,3 +45,6 @@ next-env.d.ts
 
 # OS
 Thumbs.db
+
+# datos generados por scripts/preparar_datos.py
+/public/data/
