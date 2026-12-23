@@ -31,7 +31,13 @@ cd compras-transparentes-cl
 npm install
 ```
 
-Los datos no vienen en el repositorio. Descarga los meses que quieras (unos 100 MB cada uno) en una carpeta con esta forma:
+Los datos no vienen en el repositorio. Para bajar todos los meses desde enero de 2026 (unos 100 MB cada uno):
+
+```bash
+python scripts/actualizar_datos.py descargar datos
+```
+
+O descarga solo los que quieras en una carpeta con esta forma:
 
 ```
 datos/
@@ -57,16 +63,34 @@ El script guarda `ids.json` en la carpeta de datos. Consérvalo: mantiene establ
 npm run dev          # Servidor de desarrollo
 npm run build        # Build de producción
 npm run lint         # ESLint
+npm test             # Tests de la preparación de datos
 ```
 
 ## Estructura
 
 ```
 scripts/preparar_datos.py    # De los archivos de ChileCompra a los JSON de la página
+scripts/actualizar_datos.py  # Descarga, control y selección de lo que cambió
+worker/index.ts              # Entrega /data/* desde Cloudflare R2
 src/app/                     # Página y estilos base
 src/features/explorador/     # Vistas, gráficos, buscador y lectura de datos
 src/lib/mercadopublico.ts    # Cliente de la API de Mercado Público (aún sin uso)
 ```
+
+## Publicación y actualización diaria
+
+La página es estática (`npm run build` la deja en `out/`) y los datos viven aparte, en un bucket de Cloudflare R2. `wrangler.jsonc` une ambas partes en un Worker.
+
+`.github/workflows/actualizar-datos.yml` corre una vez al día: descarga los archivos de ChileCompra, los procesa, los compara con la última publicación y sube solo lo que cambió. Se detiene, y la página sigue con los datos anteriores, si un mes pierde más de 2% de sus órdenes, si el monto de un mes cerrado varía más de 10% o si aparece una orden nueva de $100 mil millones o más. Tras revisar el aviso, se puede correr a mano marcando «forzar».
+
+Para activarla:
+
+1. Crea el bucket `compras-transparentes` (privado) y sube `datos/ids.json` como `estado/ids.json`.
+2. Crea un token de R2 con permiso *Object Read & Write* solo sobre ese bucket.
+3. En GitHub, guarda los secretos `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`, y las variables `CLOUDFLARE_ACCOUNT_ID` y `R2_BUCKET`. Sin `R2_BUCKET` la tarea no corre.
+4. Corre la tarea a mano una vez, para la primera carga, y luego publica la página con `npx wrangler deploy`.
+
+GitHub solo ejecuta tareas programadas desde la rama principal, y en repositorios públicos las desactiva tras 60 días sin actividad.
 
 ## Aviso
 

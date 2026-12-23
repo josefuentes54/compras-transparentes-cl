@@ -49,3 +49,6 @@ Thumbs.db
 # datos generados por scripts/preparar_datos.py
 /public/data/
 /datos/
+/salida/
+/envio/
+__pycache__/

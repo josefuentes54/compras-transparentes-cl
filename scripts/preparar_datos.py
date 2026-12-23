@@ -20,6 +20,7 @@ import unicodedata
 import zipfile
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
 # Bajo 50 millones el RUT es de una persona natural; entre 50 y 58 hay sucesiones,
@@ -278,13 +279,22 @@ def main(carpeta, destino):
     for tipo in ("rubro", "org", "emp"):
         for k, filas in serie[tipo].items():
             guardar(f"serie/{tipo}/{k}.json", filas)
-    for k in range(len(orgs.valores)):  # un organismo puede no comprar todos los meses
-        for mes in meses:
-            if not (destino / mes / "org" / f"{k}.json").exists():
-                guardar(f"{mes}/org/{k}.json", [])
-    guardar("empresas.json", provs.valores)
-    guardar("productos.json", prods.valores)
+    # Un número ya publicado puede quedar sin órdenes en un mes o en todos: su archivo va vacío.
+    vacios = (("org", len(orgs.valores), []), ("rubro", len(n1.valores), {"n2": {}, "n3": {}, "filas": []}))
+    for tipo, cantidad, vacio in vacios:
+        for k in range(cantidad):
+            for mes in meses:
+                if not (destino / mes / tipo / f"{k}.json").exists():
+                    guardar(f"{mes}/{tipo}/{k}.json", vacio)
+            if k not in serie[tipo]:
+                guardar(f"serie/{tipo}/{k}.json", [])
+    # Y sin nombre visto en estos archivos, se usa su clave.
+    orgs.valores = [v or [k.capitalize(), "Otros"] for k, v in zip(orgs.pos, orgs.valores)]
+    n1.valores = [v or k.capitalize() for k, v in zip(n1.pos, n1.valores)]
+    guardar("empresas.json", [v or "" for v in provs.valores])
+    guardar("productos.json", [v or "" for v in prods.valores])
     guardar("indice.json", {
+        "version": f"{datetime.now(timezone.utc):%Y%m%d%H%M}",
         "meses": fichas, "regiones": [r for r, _ in REGIONES], "modos": MODOS, "grupos": GRUPOS,
         "rubros": n1.valores, "organismos": orgs.valores,
     })
