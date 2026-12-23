@@ -71,7 +71,7 @@
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .evolucion { margin-bottom: 20px; }
-.meses { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.meses { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(26px, 1fr); gap: 6px; overflow-x: auto; }
 .mes {
   display: grid; grid-template-rows: 20px 130px auto; gap: 4px; justify-items: center;
   min-width: 0; padding: 6px 0; border: 0; border-radius: 10px; background: none;
@@ -87,6 +87,7 @@
 .mes[data-parcial] .mesRiel span { background: repeating-linear-gradient(45deg, var(--azul-3) 0 4px, var(--papel) 4px 7px); }
 .mes[data-parcial][aria-pressed="true"] .mesRiel span { background: repeating-linear-gradient(45deg, var(--azul) 0 4px, var(--papel) 4px 7px); }
 .mesNombre { font-size: 14px; }
+.mesNombre small { display: block; font-size: 12px; color: var(--tinta-2); }
 .mes[aria-pressed="true"] :is(.mesNombre, .mesValor) { font-weight: 700; }
 
 .grilla { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }

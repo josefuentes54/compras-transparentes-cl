@@ -11,6 +11,11 @@ function unidad(max: number): [divisor: number, nombre: string] {
   return [1e6, "millones de pesos"];
 }
 
+/** Si no caben todos los meses, parte mostrando los últimos. */
+const irAlFinal = (e: HTMLElement | null) => {
+  if (e) e.scrollLeft = e.scrollWidth;
+};
+
 export function Evolucion({ indice, filtros, elegido, alElegir }: Props) {
   const { dato, error } = useDatos<FilaSerie[]>(rutaSerie(filtros, indice.grupos));
   const actual = useMemo(() => (dato ? porMes(dato, filtros, indice.meses.length) : null), [dato, filtros, indice]);
@@ -22,6 +27,7 @@ export function Evolucion({ indice, filtros, elegido, alElegir }: Props) {
   const max = Math.max(1, ...(serie ?? []).map((x) => x.monto));
   const [divisor, nombreUnidad] = unidad(max);
   const decimales = divisor === 1e12 ? 2 : max / divisor < 100 ? 1 : 0;
+  const variosAnos = indice.meses[0].periodo.slice(0, 4) !== indice.meses[indice.meses.length - 1].periodo.slice(0, 4);
   const parcial = indice.meses[indice.meses.length - 1];
 
   return (
@@ -34,7 +40,7 @@ export function Evolucion({ indice, filtros, elegido, alElegir }: Props) {
           <p className={s.nota}>
             En {nombreUnidad}. Elige un mes para ver su detalle; {nombrePeriodo(parcial.periodo).split(" ")[0]} va hasta el día {parcial.hasta}.
           </p>
-          <div className={s.meses}>
+          <div className={s.meses} ref={irAlFinal}>
             {indice.meses.map((m, i) => {
               const v = serie?.[i].monto ?? 0;
               return (
@@ -54,7 +60,10 @@ export function Evolucion({ indice, filtros, elegido, alElegir }: Props) {
                   <span className={s.mesRiel}>
                     <span style={{ transform: `scaleY(${v / max})` }} />
                   </span>
-                  <span className={s.mesNombre}>{nombrePeriodo(m.periodo).slice(0, 3)}</span>
+                  <span className={s.mesNombre}>
+                    {nombrePeriodo(m.periodo).slice(0, 3)}
+                    {variosAnos && (i === 0 || m.periodo.endsWith("-01")) && <small>{m.periodo.slice(0, 4)}</small>}
+                  </span>
                 </button>
               );
             })}

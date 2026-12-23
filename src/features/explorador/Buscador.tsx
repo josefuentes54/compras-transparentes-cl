@@ -19,7 +19,7 @@ export function Buscador({ indice, empresas, alElegir }: Props) {
       ...crear("region", "Región", indice.regiones),
       ...crear("org", "Organismo", indice.organismos.map((o) => o[0])),
       ...crear("emp", "Empresa", empresas ?? []),
-    ];
+    ].filter((o) => o.nombre);
   }, [indice, empresas]);
 
   const palabras = sinTildes(q).split(/\s+/).filter(Boolean);

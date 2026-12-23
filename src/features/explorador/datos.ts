@@ -11,6 +11,8 @@ export type Mes = {
 };
 
 export type Indice = {
+  /** Cambia en cada actualización de los datos. */
+  version: string;
   meses: Mes[];
   /** Cantidad de archivos en que se reparten las empresas. */
   grupos: number;
@@ -37,12 +39,18 @@ export const DIMENSIONES = ["org", "region", "modo", "emp", "rubro", "n2"] as co
 export type Dimension = (typeof DIMENSIONES)[number];
 export type Filtros = Partial<Record<Dimension, number>>;
 
+const INDICE = "indice.json";
 const cache = new Map<string, Promise<unknown>>();
+
+/** El índice se revalida siempre; el resto lleva su versión en la dirección y se guarda en el navegador. */
+async function direccion(ruta: string): Promise<string> {
+  return ruta === INDICE ? `/data/${ruta}` : `/data/${ruta}?v=${(await pedir<Indice>(INDICE)).version}`;
+}
 
 function pedir<T>(ruta: string): Promise<T> {
   let p = cache.get(ruta);
   if (!p) {
-    p = fetch(`/data/${ruta}`).then((r) => {
+    p = direccion(ruta).then((u) => fetch(u)).then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     });
@@ -157,8 +165,10 @@ export function porMes(filas: FilaSerie[], f: Filtros, meses: number): Suma[] {
   const filtro = [f.region, f.modo, f.rubro, f.n2, f.org, f.emp];
   for (const fila of filas) {
     if (filtro.some((v, i) => v !== undefined && v !== fila[i + 1])) continue;
-    r[fila[0]].monto += fila[7];
-    r[fila[0]].ordenes += fila[8];
+    const mes = r[fila[0]];
+    if (!mes) continue; // mes agregado después de abrir la página
+    mes.monto += fila[7];
+    mes.ordenes += fila[8];
   }
   return r;
 }

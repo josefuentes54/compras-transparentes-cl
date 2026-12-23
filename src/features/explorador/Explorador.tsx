@@ -80,7 +80,7 @@ export function Explorador() {
     if (d === "modo") return i.modos[id] ?? "Modalidad";
     if (d === "rubro") return i.rubros[id] ?? "Rubro";
     if (d === "n2") return (rubro.dato ?? vista?.detalle)?.n2[id] ?? "Subrubro";
-    return id < 0 ? "Personas naturales y otros" : empresas.dato?.[id] ?? "…";
+    return id < 0 ? "Personas naturales y otros" : empresas.dato ? empresas.dato[id] || "Empresa" : "…";
   };
   const ir = (f: Filtros) => aplicar(f, pedido);
   const elegir = (d: Dimension, id: number) => {
