@@ -6,6 +6,9 @@ const titulares = Bricolage_Grotesque({ subsets: ["latin"], variable: "--f-titul
 const texto = Instrument_Sans({ subsets: ["latin"], variable: "--f-texto" });
 
 export const metadata: Metadata = {
+  // La página responde en varias direcciones: esta es la que deben mostrar los buscadores.
+  metadataBase: new URL("https://comprastransparentes.cl"),
+  alternates: { canonical: "/" },
   title: "Compras Transparentes: en qué compra el Estado de Chile",
   description:
     "Explora las órdenes de compra del Estado de Chile por rubro, región, organismo y empresa, con los datos abiertos de ChileCompra.",

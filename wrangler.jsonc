@@ -4,6 +4,10 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "routes": [
+    { "pattern": "comprastransparentes.cl", "custom_domain": true },
+    { "pattern": "www.comprastransparentes.cl", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page",

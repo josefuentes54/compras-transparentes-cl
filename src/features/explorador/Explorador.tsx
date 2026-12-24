@@ -189,6 +189,7 @@ export function Explorador() {
           Son pesos de cada año, sin ajustar por inflación.
         </p>
         <p>Cada orden se cuenta en el rubro de su línea de mayor monto. No mostramos nombres de personas naturales.</p>
+        <p>Sitio independiente, sin relación con ChileCompra ni el Estado.</p>
       </footer>
     </div>
   );
