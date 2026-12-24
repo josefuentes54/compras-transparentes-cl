@@ -65,7 +65,7 @@ export function Explorador() {
   const rubro = useDatos<DetalleRubro>(periodo && conRubro ? `${periodo.clave}/rubro/${filtros.rubro}.json` : null, RUBRO_VACIO);
   const empresas = useDatos<Record<string, string>>(periodo && `${periodo.anio}/empresas.json`);
   // La empresa elegida puede no tener ventas ese año: su nombre se busca aparte.
-  const faltaNombre = filtros.emp !== undefined && empresas.dato && !empresas.dato[filtros.emp];
+  const faltaNombre = filtros.emp !== undefined && empresas.dato && empresas.dato[filtros.emp] === undefined;
   const nombres = useDatos<Record<string, string>>(faltaNombre ? `nombres/${filtros.emp! % grupos}.json` : null, {});
 
   const filas = conRubro ? rubro.dato?.filas : rutaPropia ? propio.dato?.filas : cubo.dato;
@@ -100,7 +100,9 @@ export function Explorador() {
     if (d === "modo") return i.modos[id] ?? "Modalidad";
     if (d === "rubro") return i.rubros[id] ?? "Rubro";
     if (d === "n2") return (rubro.dato ?? vista?.detalle)?.n2[id] ?? "Subrubro";
-    return id < 0 ? "Personas naturales y otros" : empresas.dato?.[id] ?? nombres.dato?.[id] ?? (nombres.dato ? "Empresa" : "…");
+    if (id < 0) return "Personas naturales y otros";
+    // Vacío: el archivo trae el nombre de una persona en vez del de la empresa.
+    return (empresas.dato?.[id] ?? nombres.dato?.[id] ?? (nombres.dato ? "" : "…")) || "Empresa sin nombre en el archivo oficial";
   };
   const ir = (f: Filtros) => aplicar(f, pedido);
   const elegir = (d: Dimension, id: number) => {

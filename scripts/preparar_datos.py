@@ -31,6 +31,12 @@ from pathlib import Path
 # comunidades y sociedades de hecho, que suelen llevar nombres de personas.
 RUT_EMPRESA = range(59_000_000, 100_000_000)
 RUT_FORMATO = re.compile(r"(\d{1,2}(?:\.?\d{3}){2})-([\dkK])")
+# Nombres y apellidos que se repiten entre proveedores que son personas: palabras sueltas, sin tildes.
+NOMBRES = frozenset(Path(__file__).with_name("nombres_de_personas.txt").read_text(encoding="utf-8").split())
+UNIONES = {"de", "del", "la", "las", "los", "y", "e"}
+TIPO_LEGAL = re.compile(
+    r"\b(s\.? ?p\.? ?a|ltda|limitada|s\.? ?a|e\.? ?i\.? ?r\.? ?l)\b\.?|^(sociedad|soc|empresas?|comercial|compania|cia)\b")
+SUCURSAL_GENERICA = re.compile(r"^(casa matriz|matriz|casa central|central|sucursal|principal|oficina|bodega|local|chile|na$|\W*$)|\d{6}")
 NOMBRE_DE_PERSONAS = re.compile(r"\b(sucesion|suc|comunidad|y otr[oa]s?)\b")
 GRUPOS = 256  # archivos en que se reparten las empresas
 # Compras más grandes que se listan de cada forma de compra: sin separarlas, las licitaciones
@@ -120,6 +126,26 @@ def es_empresa(rut, nombre):
     )
 
 
+def parece_persona(nombre):
+    """Parte con un nombre o apellido, al menos la mitad lo son y nada dice que sea una empresa."""
+    nombre = plano(nombre)
+    palabras = [p for p in re.findall(r"[a-z]+", nombre) if p not in UNIONES]
+    return (bool(palabras) and palabras[0] in NOMBRES and not TIPO_LEGAL.search(nombre)
+            and sum(p in NOMBRES for p in palabras) * 2 >= len(palabras))
+
+
+def nombre_empresa(f):
+    """Casi una de cada diez empresas trae como razón social el nombre de pila de una persona:
+    ahí se usa el nombre de fantasía y, si tampoco sirve, queda sin nombre."""
+    if not parece_persona(f["NombreProveedor"]):
+        return titulo(f["NombreProveedor"])
+    fantasia = plano(f["Sucursal"])
+    con_nombres = any(p in NOMBRES for p in re.findall(r"[a-z]+", fantasia))
+    if SUCURSAL_GENERICA.search(fantasia) or NOMBRE_DE_PERSONAS.search(fantasia) or con_nombres and not TIPO_LEGAL.search(fantasia):
+        return ""
+    return titulo(f["Sucursal"])
+
+
 def modo(f):
     if f["EsCompraAgil"] == "Si":
         return 2
@@ -205,7 +231,7 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
             "Otros" if f["sector"] in ("", "NA") else f["sector"],
             region(f["RegionUnidadCompra"]), modo(f), rubros,
             f["codigoProductoONU"], titulo(f["NombreroductoGenerico"]),
-            f["CodigoProveedor"] if empresa else None, titulo(f["NombreProveedor"]) if empresa else None, monto,
+            f["CodigoProveedor"] if empresa else None, nombre_empresa(f) if empresa else None, monto,
         )
 
     # Solo cuenta oferentes: los montos adjudicados del archivo traen valores imposibles.

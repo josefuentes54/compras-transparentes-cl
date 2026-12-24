@@ -228,6 +228,19 @@ class Privacidad(unittest.TestCase):
         self.assertFalse(prep.es_empresa(f"76.123.456-{dv(76123456)}", "Sucesión Pérez"))
         self.assertFalse(prep.es_empresa("", ""))
 
+    def test_nombre_de_pila_en_vez_de_razon_social(self):
+        def nombre(razon, sucursal=""):
+            return prep.nombre_empresa({"NombreProveedor": razon, "Sucursal": sucursal})
+
+        self.assertEqual(nombre("MARCO ANTONIO", "Fantasía Chile"), "Fantasía Chile")
+        self.assertEqual(nombre("Marco Antonio", "Casa Matriz"), "")
+        self.assertEqual(nombre("Marco Antonio", "Marco Pérez"), "")
+        self.assertEqual(nombre("Marco Antonio", "76123456k"), "")
+        self.assertEqual(nombre("Marco", "Servicios Pérez SpA"), "Servicios Pérez SpA")
+        self.assertEqual(nombre("Marco Antonio Apellidoraro", ""), "")
+        self.assertEqual(nombre("Pérez y Soto Ltda.", "Casa Matriz"), "Pérez y Soto Ltda.")
+        self.assertEqual(nombre("Laboratorio Vicente", "Casa Matriz"), "Laboratorio Vicente")
+
 
 if __name__ == "__main__":
     unittest.main()
