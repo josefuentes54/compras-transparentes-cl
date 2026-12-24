@@ -95,7 +95,7 @@ export function LicitacionesDeEmpresa({ indice, anio, empresa }: { indice: Indic
               De las licitaciones publicadas en {anio} que ya se adjudicaron, postuló a {entero(postulo)} y ganó {entero(gano)}. Por organismo:
             </p>
             <Resultados filas={suyas.filter((f) => f[1] >= 0).map(([, org, p, g]) => ({
-              id: org, nombre: indice.organismos[org]?.[0] ?? "Organismo", href: enlaceFicha(org, Number(anio)), postulo: p, gano: g,
+              id: org, nombre: indice.organismos[org]?.[0] ?? "Organismo", href: enlaceFicha(org, indice.organismos[org]?.[0] ?? "", Number(anio)), postulo: p, gano: g,
             }))} />
           </>
         )}

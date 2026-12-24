@@ -8,7 +8,7 @@ import { Buscador } from "./Buscador";
 import { Controles } from "./Controles";
 import { Evolucion } from "./Evolucion";
 import { aplicar, enlaceFicha, leerFiltros } from "./filtros";
-import { Cabecera, Pie } from "./Marco";
+import { Aviso, Cabecera, Pie } from "./Marco";
 import { Mosaico, type Item } from "./Mosaico";
 import { LicitacionesDeEmpresa } from "./Postulantes";
 import {
@@ -17,6 +17,7 @@ import {
   type Orden, type Periodo, type Suma,
 } from "./datos";
 import s from "./explorador.module.css";
+import inicio from "./inicio.module.css";
 
 const LICITACION_PUBLICA = 0;
 const TRATO_DIRECTO = 1;
@@ -36,6 +37,22 @@ function rutaAnual(p: Periodo, f: Filtros, grupos: number): string | null {
 
 const ordenar = (g: Map<number, Suma>, nombre: (id: number) => string): Item[] =>
   [...g].map(([id, v]) => ({ id, nombre: nombre(id), ...v })).sort((a, b) => b.monto - a.monto);
+
+/** Lo que se ve, y lo que lee un buscador, mientras llegan los datos. */
+export function PortadaCompras() {
+  return (
+    <div className={`${s.raiz} ${inicio.inicio}`}>
+      <Cabecera activa="compras" />
+      <main className={inicio.cuerpo}>
+        <div className={inicio.titular}>
+          <h1>En qué compra el Estado</h1>
+          <p>Las compras públicas de Chile desde 2007 por rubro, región, organismo y empresa, con los datos oficiales de ChileCompra.</p>
+        </div>
+        <Aviso error={false} />
+      </main>
+    </div>
+  );
+}
 
 export function Explorador() {
   const params = useSearchParams();
@@ -78,7 +95,7 @@ export function Explorador() {
   }
 
   const i = indice.dato;
-  if (!i || !periodo) return <div className={s.raiz}><div className={s.aviso} role="status">Cargando las compras del Estado…</div></div>;
+  if (!i || !periodo) return <PortadaCompras />;
 
   const nombreDe = (d: Dimension, id: number): string => {
     if (d === "org") return i.organismos[id]?.[0] ?? "Organismo";
@@ -154,7 +171,7 @@ export function Explorador() {
               <button type="button" className={s.limpiar} onClick={() => ir({ modo: filtros.modo })}>Quitar todos</button>
             )}
             {filtros.org !== undefined && (
-              <Link href={enlaceFicha(filtros.org, Number(periodo.anio))} className={s.aFicha}>Ver su ficha</Link>
+              <Link href={enlaceFicha(filtros.org, nombreDe("org", filtros.org), Number(periodo.anio))} className={s.aFicha}>Ver su ficha</Link>
             )}
             {!chips.length && <span className={s.pista}>Toca cualquier dato para filtrar toda la página.</span>}
           </div>

@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { numero } from "./texto";
+
+export { entero, pesos, sinTildes } from "./texto";
 
 export type Mes = {
   periodo: string;
@@ -277,25 +280,11 @@ export function competencia(filas: FilaLicitacion[], f: Filtros): { id: number; 
   return tramos;
 }
 
-const n = (v: number, d: number) => v.toLocaleString("es-CL", { maximumFractionDigits: d });
-
-/** Pesos en palabras, con los nombres que se usan en Chile (1 billón = un millón de millones). */
-export function pesos(v: number): string {
-  if (v >= 1e12) return `$${n(v / 1e12, 2)} billones`;
-  if (v >= 1e9) return `$${n(v / 1e9, v >= 1e10 ? 0 : 1)} mil millones`;
-  if (v >= 1e6) return `$${n(v / 1e6, v >= 1e7 ? 0 : 1)} millones`;
-  return `$${n(v, 0)}`;
-}
-
-export const entero = (v: number) => n(v, 0);
-
 export function porcentaje(parte: number, total: number): string {
   if (!total) return "0%";
   const p = (parte / total) * 100;
-  return p > 0 && p < 0.1 ? "<0,1%" : `${n(p, p < 10 ? 1 : 0)}%`;
+  return p > 0 && p < 0.1 ? "<0,1%" : `${numero(p, p < 10 ? 1 : 0)}%`;
 }
-
-export const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** "2019-06" pasa a "junio de 2019"; "2019" queda igual. */
 export function nombrePeriodo(p: string): string {

@@ -1,17 +1,21 @@
+"use client";
+
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useState } from "react";
 import { Barras } from "./Barras";
 import { Buscador } from "./Buscador";
 import {
   anioVigente, entero, leerPeriodo, pesos, porcentaje, resumir, SIN_NOMBRE, useDatos, useVarios,
   type DetalleAnual, type FilaCubo, type FilaSerie, type Indice, type Suma,
 } from "./datos";
-import { abrir, enlace, enlaceComparar, enlaceFicha } from "./filtros";
+import { enlace, enlaceComparar, enlaceFicha } from "./filtros";
 import { CAPAS, COLORES } from "./Formas";
 import { FORMAS_EXPLICADAS, Termino } from "./Glosario";
 import { habitantesDe, PorHabitante } from "./Habitantes";
 import { Aviso, Cabecera, Pie } from "./Marco";
 import { PanelPostulantes } from "./Postulantes";
+import { useAbrir } from "./useAbrir";
 import e from "./explorador.module.css";
 import s from "./inicio.module.css";
 
@@ -23,23 +27,32 @@ const MAYORES = 5;
 /** Organismos con menos compras en el archivo que en las cifras de ChileCompra. Sus números son fijos. */
 const INCOMPLETOS = [13]; // Dirección General de Obras Públicas
 
+/** Cambia el año sin salir de la ficha. */
+const irAlAnio = (a: number) => window.history.pushState(null, "", `?anio=${a}`);
+
 const ordenar = (g: Map<number, Suma>) => [...g].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.monto - a.monto);
 
-export function Ficha({ org, pedido }: { org: number; pedido: string | null }) {
+type Props = {
+  org: number;
+  /** Año pedido en la dirección. */
+  pedido: string | null;
+  /** Lo que ya se sabe del organismo al armar la página: se ve mientras llegan los datos, y es lo que lee un buscador. */
+  previa?: { nombre: string; texto: string };
+};
+
+/** La ficha con el año que pide la dirección. */
+export function FichaConAnio(props: Omit<Props, "pedido">) {
+  return <Ficha {...props} pedido={useSearchParams().get("anio")} />;
+}
+
+export function Ficha({ org, pedido, previa }: Props) {
+  const abrir = useAbrir();
   const { dato: indice, error } = useDatos<Indice>("catalogo.json");
   const serie = useDatos<FilaSerie[]>(`anual/org/${org}.json`, SIN_COMPRAS);
   const [buscando, setBuscando] = useState(false);
   const empresas = useDatos<Record<string, string>>(buscando && indice ? `${anioVigente(indice.meses)}/empresas.json` : null);
   const nombre = indice?.organismos[org]?.[0];
-
-  useEffect(() => {
-    if (!nombre) return;
-    const antes = document.title;
-    document.title = `${nombre}: qué compra y a quién`;
-    return () => {
-      document.title = antes;
-    };
-  }, [nombre]);
+  const falla = error || serie.error;
 
   return (
     <div className={`${e.raiz} ${s.inicio}`}>
@@ -47,7 +60,12 @@ export function Ficha({ org, pedido }: { org: number; pedido: string | null }) {
         <Buscador indice={indice} empresas={empresas.dato} alElegir={abrir} alEnfocar={() => setBuscando(true)} />
       </Cabecera>
       <main className={s.cuerpo}>
-        {!indice || !serie.dato ? <Aviso error={error || serie.error} />
+        {!indice || !serie.dato ? (
+          <>
+            {previa && !falla && <div className={s.titular}><h1>{previa.nombre}</h1><p>{previa.texto}</p></div>}
+            <Aviso error={falla} />
+          </>
+        )
           : !nombre || !serie.dato.length ? (
             <div className={s.titular}>
               <h1>{nombre ?? "No encontramos este organismo"}</h1>
@@ -73,8 +91,8 @@ function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number
   const { hasta } = leerPeriodo(indice.meses, String(anio));
   const { dato, error } = useDatos<DetalleAnual>(`${anio}/org/${org}.json`, ANUAL_VACIO);
   const r = useMemo(() => (dato ? resumir(dato.filas, {}) : null), [dato]);
-  const irA = (a: number) => window.history.pushState(null, "", enlaceFicha(org, a));
-  const direccion = `${window.location.origin}${enlaceFicha(org, anio)}`;
+  const router = useRouter();
+  const direccion = `${window.location.origin}${enlaceFicha(org, nombre, anio)}`;
 
   return (
     <>
@@ -86,7 +104,7 @@ function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number
           {r && ` en ${entero(r.total.ordenes)} ${r.total.ordenes === 1 ? "orden" : "órdenes"} de compra`}.
         </p>
         {INCOMPLETOS.includes(org) && (
-          <p>Ojo: ChileCompra informa montos bastante mayores para este organismo que los que trae su archivo de datos abiertos. <Link href="/?ver=ayuda">Más detalles</Link></p>
+          <p>Ojo: ChileCompra informa montos bastante mayores para este organismo que los que trae su archivo de datos abiertos. <Link href="/ayuda">Más detalles</Link></p>
         )}
         <div className={s.acciones}>
           <a className={s.boton} target="_blank" rel="noopener noreferrer"
@@ -99,7 +117,7 @@ function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number
       <section className={s.bloque}>
         <h2>Cuánto compra cada año</h2>
         <p className={s.texto}>Elige un año para ver su ficha. Son pesos de cada año, sin ajustar por inflación.</p>
-        <Columnas elegido={anio} alElegir={irA} items={anios.map((a) => ({ anio: a, valor: porAnio.get(a)!, texto: pesos(porAnio.get(a)!) }))} />
+        <Columnas elegido={anio} alElegir={irAlAnio} items={anios.map((a) => ({ anio: a, valor: porAnio.get(a)!, texto: pesos(porAnio.get(a)!) }))} />
       </section>
 
       {habitantesDe(org, anio) && <PorHabitante indice={indice} org={org} anio={anio} hasta={hasta} />}
@@ -112,8 +130,7 @@ function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number
               <h2>En qué gasta</h2>
               <Barras items={ordenar(r.categoria).map((i) => ({ ...i, nombre: indice.rubros[i.id] ?? "Rubro" }))} total={r.total.monto} inicial={6}
                 alElegir={(rubro) => {
-                  window.history.pushState(null, "", enlace({ org, rubro }, String(anio)));
-                  window.scrollTo(0, 0);
+                  router.push(enlace({ org, rubro }, String(anio)));
                 }} />
             </section>
             <ComoCompra indice={indice} modos={r.modo} total={r.total.monto} />
@@ -218,7 +235,7 @@ function Historia({ org, anio, anios }: { org: number; anio: number; anios: numb
   return (
     <div className={s.historia}>
       <h3>Parte del gasto que se llevan las {MAYORES} mayores de cada año</h3>
-      <Columnas items={items} max={1} elegido={anio} alElegir={(a) => window.history.pushState(null, "", enlaceFicha(org, a))} />
+      <Columnas items={items} max={1} elegido={anio} alElegir={irAlAnio} />
     </div>
   );
 }

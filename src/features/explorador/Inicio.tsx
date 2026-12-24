@@ -1,21 +1,26 @@
+"use client";
+
 import Link from "next/link";
 import { useState } from "react";
 import { Buscador } from "./Buscador";
 import { CONTORNOS, MAPA_ALTO, MAPA_ANCHO } from "./contornos";
 import { anioVigente, useDatos, type Indice } from "./datos";
-import { abrir, enlace, enlaceFicha } from "./filtros";
+import { enlace, enlaceFicha } from "./filtros";
 import { Cabecera, Pie } from "./Marco";
 import { Persona } from "./Oferentes";
 import { Ritmo } from "./Ritmo";
+import { useAbrir } from "./useAbrir";
 import e from "./explorador.module.css";
 import s from "./inicio.module.css";
 
 /** Organismos conocidos, para quien no sabe qué buscar. Sus números son fijos. */
-const EJEMPLOS: [org: number, nombre: string][] = [
-  [72, "Municipalidad de Santiago"], [40, "Universidad de Chile"], [100, "Junaeb"], [211, "Carabineros"],
+const EJEMPLOS: [org: number, nombre: string, oficial?: string][] = [
+  [72, "Municipalidad de Santiago"], [40, "Universidad de Chile"],
+  [100, "Junaeb", "Junta Nacional de Auxilio Escolar y Beca"], [211, "Carabineros", "Direccion de Logistica de Carabineros"],
 ];
 
 export function Inicio() {
+  const abrir = useAbrir();
   const { dato: indice } = useDatos<Indice>("catalogo.json");
   const [pregunta, setPregunta] = useState({ texto: "", vez: 0 });
   const [buscando, setBuscando] = useState(false);
@@ -34,7 +39,7 @@ export function Inicio() {
       <main>
         <section className={s.entrada}>
           <div className={s.buscar}>
-            <Link href="/?ver=ayuda" className={s.oficial}>Datos oficiales de ChileCompra desde 2007, al día</Link>
+            <Link href="/ayuda" className={s.oficial}>Datos oficiales de ChileCompra desde 2007, al día</Link>
             <h1>Mira qué compra el Estado con la plata de todos</h1>
             <p className={s.bajada}>
               Busca una municipalidad, un hospital, un ministerio o una empresa. Verás sus compras en gráficos fáciles de entender.
@@ -43,7 +48,7 @@ export function Inicio() {
               alElegir={abrir} alEnfocar={() => setBuscando(true)} />
             <p className={s.ejemplos}>
               <span>Por ejemplo:</span>
-              {EJEMPLOS.map(([org, nombre]) => <Link key={org} href={enlaceFicha(org)}>{nombre}</Link>)}
+              {EJEMPLOS.map(([org, nombre, oficial]) => <Link key={org} href={enlaceFicha(org, oficial ?? nombre)}>{nombre}</Link>)}
             </p>
           </div>
           <Ritmo indice={indice} />
@@ -62,21 +67,21 @@ export function Inicio() {
                 </button>
               </li>
               <li>
-                <Link href="/?ver=licitaciones">
+                <Link href="/licitaciones">
                   <Dibujo><Gente /></Dibujo>
                   <strong>Quién postula y quién gana</strong>
                   <span>Cuántas empresas compiten por cada licitación, y cuáles se la llevan.</span>
                 </Link>
               </li>
               <li>
-                <Link href="/?ver=graficos#formas">
+                <Link href="/graficos#formas">
                   <Dibujo><Capas /></Dibujo>
                   <strong>Cuánto se compra sin licitar</strong>
                   <span>Licitación, trato directo o Compra Ágil: qué son y cómo han cambiado.</span>
                 </Link>
               </li>
               <li>
-                <Link href="/?ver=compras#vende">
+                <Link href="/compras#vende">
                   <Dibujo><Ranking /></Dibujo>
                   <strong>Quién le vende al Estado</strong>
                   <span>Las empresas que más venden y a qué organismos.</span>
@@ -92,7 +97,7 @@ export function Inicio() {
                 Puede postular una empresa o una persona. Mira paso a paso cómo funciona Mercado Público y cómo se elige a quien gana.
               </p>
             </div>
-            <Link href="/?ver=postular" className={s.boton}>Ver cómo postular</Link>
+            <Link href="/como-postular" className={s.boton}>Ver cómo postular</Link>
           </section>
 
           <section className={s.pasos}>
@@ -100,7 +105,7 @@ export function Inicio() {
             <ol>
               <li><strong>Busca un nombre</strong> Tu municipalidad, un hospital, una empresa o un tema, como «medicamentos».</li>
               <li><strong>Mira su ficha</strong> Un resumen de cuánto compra, en qué y a quién. Toca lo que te interese para ver el detalle.</li>
-              <li><strong>Compárala y compártela</strong> <span><Link href="/?comparar=">Ponla al lado de otra</Link>, o envía su enlace por WhatsApp.</span></li>
+              <li><strong>Compárala y compártela</strong> <span><Link href="/comparar">Ponla al lado de otra</Link>, o envía su enlace por WhatsApp.</span></li>
             </ol>
           </section>
         </div>
@@ -112,6 +117,7 @@ export function Inicio() {
 
 /** El país acostado, con el norte a la izquierda. Cada región lleva a sus compras. */
 function Chile({ indice }: { indice: Indice | null }) {
+  const abrir = useAbrir();
   const [vista, setVista] = useState<number | null>(null);
   return (
     <div className={s.chile}>

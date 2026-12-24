@@ -1,7 +1,9 @@
+"use client";
+
 import { useMemo } from "react";
 import { Barras } from "./Barras";
 import { anioVigente, entero, leerPeriodo, pesos, useDatos, type FilaSerie, type Indice } from "./datos";
-import { abrir } from "./filtros";
+import { useAbrir } from "./useAbrir";
 import { Formas } from "./Formas";
 import { PALABRAS, Termino } from "./Glosario";
 import { Mapa } from "./Mapa";
@@ -25,6 +27,7 @@ export function Graficos() {
 }
 
 function Contenido({ indice, filas }: { indice: Indice; filas: FilaSerie[] }) {
+  const abrir = useAbrir();
   const anio = anioVigente(indice.meses);
   const { hasta } = leerPeriodo(indice.meses, String(anio));
   const { monto, ordenes, porDia, rubros } = useMemo(() => {

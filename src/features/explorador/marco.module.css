@@ -48,3 +48,6 @@
   .pieCuerpo { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .pie nav a { min-height: 44px; }
 }
+
+/* Tapa la portada mientras un enlace antiguo llega a su dirección nueva. */
+.cambio { position: fixed; inset: 0; z-index: 10; background: #f3f5fb; }
