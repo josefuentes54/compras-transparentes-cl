@@ -47,6 +47,11 @@ OTRAS_EMPRESAS = -3
 TOPE_UTM = {"L1": 100, "LE": 1000, "agil": 100}
 UTM_PESOS = 70_000
 
+# Algunas órdenes dicen estar en UF, UTM u otra moneda, pero sus líneas están en pesos: el archivo
+# convierte pesos como si fueran UF. Con montos chicos la conversión sí es correcta; desde esta
+# cantidad no hay compra real que calce (100.000 UTM son unos 7.000 millones de pesos de hoy).
+UNIDADES_IMPOSIBLES = 100_000
+
 # Columnas que delatan una fila de licitaciones corrida.
 FORMATO_LIC = {"CodigoExterno": re.compile(r"\d+-\d+-\w+"), "NumeroOferentes": re.compile(r"\d+")}
 
@@ -170,10 +175,15 @@ def supera_tope(f, monto):
     return tope is not None and monto > 10 * tope * UTM_PESOS
 
 
+def moneda_equivocada(f):
+    return (f["TipoMonedaOC"] in ("CLF", "UTM") and f["monedaItem"] == "CLP"
+            and numero(f["MontoTotalOC"]) >= UNIDADES_IMPOSIBLES)
+
+
 def leer_mes(ruta_oc, ruta_lic, erroneas):
     """Reduce un mes a una tupla por orden y una por licitación, con los nombres aún en texto.
     Entrega también el nombre de cada código de organismo: hasta 2014 las licitaciones usan otros."""
-    ordenes, mayor, fuera, codigos = {}, {}, {"chilecompra": {}, "tope": {}}, {}
+    ordenes, mayor, fuera, codigos = {}, {}, {"chilecompra": {}, "tope": {}, "moneda": {}}, {}
     for f in leer(ruta_oc):
         cod, linea = f["Codigo"], numero(f["totalLineaNeto"])
         codigos[f["CodigoOrganismoPublico"]] = plano(organismo(f["OrganismoPublico"]))
@@ -181,8 +191,11 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
             continue
         mayor[cod] = linea
         monto = round(numero(f["MontoTotalOC_PesosChilenos"]))
-        motivo = "chilecompra" if cod in erroneas else "tope" if supera_tope(f, monto) else None
+        motivo = ("chilecompra" if cod in erroneas else "tope" if supera_tope(f, monto)
+                  else "moneda" if moneda_equivocada(f) else None)
+        fuera["moneda"].pop(cod, None)  # decide la línea mayor
         if motivo:
+            ordenes.pop(cod, None)
             fuera[motivo][cod] = monto
             continue
         rubros = tuple(titulo("" if f[c] == "NA" else f[c]) or "Sin clasificar" for c in ("RubroN1", "RubroN2", "RubroN3"))

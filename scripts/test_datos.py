@@ -141,7 +141,7 @@ class PorAno(unittest.TestCase):
                 viejo.unlink()
             for m in meses:
                 (c / t / f"{m}.zip").touch()
-        fuera = {"chilecompra": {}, "tope": {}}
+        fuera = {"chilecompra": {}, "tope": {}, "moneda": {}}
         with mock.patch.object(prep, "leer_erroneas", lambda r: set()), mock.patch.object(prep, "ProcessPoolExecutor", HiloFalso), \
                 mock.patch.object(prep, "leer_mes", lambda oc, lic, e: (meses[oc.stem], [("99", "nombre antiguo", 6, "salud", "medicamentos", 2)], fuera, {"99": "hospital uno"})):
             prep.main(c, s)
@@ -205,6 +205,13 @@ class Lectura(unittest.TestCase):
             with zipfile.ZipFile(ruta, "w") as z:
                 z.writestr("a.csv", "Tipo de Adquisición;Otro\nx;1\n".encode("latin-1"))
             self.assertEqual(list(prep.leer(ruta)), [{"Tipo de Adquisicion": "x", "Otro": "1"}])
+
+    def test_pesos_tomados_como_utm(self):
+        f = {"TipoMonedaOC": "UTM", "monedaItem": "CLP", "MontoTotalOC": "216063,54"}
+        self.assertTrue(prep.moneda_equivocada(f))
+        self.assertFalse(prep.moneda_equivocada({**f, "MontoTotalOC": "4204"}))
+        self.assertFalse(prep.moneda_equivocada({**f, "monedaItem": "UTM"}))
+        self.assertFalse(prep.moneda_equivocada({**f, "TipoMonedaOC": "CLP"}))
 
     def test_forma_de_compra(self):
         f = {"EsCompraAgil": "No", "EsTratoDirecto": "NA", "ProcedenciaOC": "NA"}
