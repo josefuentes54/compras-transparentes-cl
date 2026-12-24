@@ -1,79 +1,29 @@
 # Compras Transparentes
 
-Dashboard open source para explorar las compras públicas del Estado de Chile con la [API de Mercado Público](https://www.chilecompra.cl/api/) (ChileCompra).
+Explorador de las compras públicas del Estado de Chile, hecho con los [datos abiertos de ChileCompra](https://datos-abiertos.chilecompra.cl/descargas). Muestra solo datos oficiales: lo que no se puede calcular con ellos, no aparece.
 
-Es un prototipo en desarrollo: **Mi Rubro** y **Transparencia** consultan la API real; las demás secciones usan datos de ejemplo para validar el diseño.
+## Qué se puede ver
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
-![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss)
+- Cuánto compra el Estado cada mes y cómo cambia durante el año.
+- En qué gasta: todos los rubros oficiales, con sus subrubros y categorías.
+- Dónde, cómo (licitación, trato directo, Compra Ágil, convenio marco), quién compra y quién vende.
+- Cuántos oferentes compiten en las licitaciones públicas.
+- Las órdenes de compra, con enlace a Mercado Público.
 
----
+Todo se filtra tocando los datos o con el buscador, y cada vista tiene su propio enlace.
 
-## Secciones
+## Cómo se calculan los datos
 
-| Sección | Para quién | Qué muestra | Datos |
-|---|---|---|---|
-| **Mi Rubro** | Proveedores | Distribución por rubro de una muestra de hasta 50 licitaciones publicadas el día anterior, con el monto estimado promedio | API real |
-| **Transparencia** | Periodistas | Licitaciones del día (totales, abiertas y desiertas) y actividad de los últimos 7 días | API real (MiPyme, señales de alerta y concentración: de ejemplo) |
-| **Oportunidades** | Proveedores | Licitaciones abiertas filtradas por rubro y región | De ejemplo |
-| **Gestión** | Funcionarios | Comparación entre organismos: días de adjudicación, MiPymes, eficiencia | De ejemplo |
-| **Ciudadanía** | Ciudadanos | En qué gasta cada municipalidad | De ejemplo |
-| **Sectores** | Todos | Vista panorámica por sector del Estado | De ejemplo |
+`scripts/preparar_datos.py` lee los archivos mensuales de órdenes de compra y licitaciones y genera los JSON que usa la página. No hay base de datos ni servidor propio.
 
-## Cómo funciona
-
-- Las rutas `/api/stats/mirubro` y `/api/stats/transparencia` consultan la API de Mercado Público desde el servidor (Route Handlers de Next.js), así que el ticket no se expone en el navegador.
-- Los datos de ejemplo están en `src/lib/data.ts`.
-- No hay base de datos: cada consulta va directo a la API.
-
-## Pendiente
-
-- Conectar Oportunidades, Gestión, Ciudadanía y Sectores a la API.
-- Guardar un histórico diario para calcular con datos reales la concentración de proveedores y los tratos directos.
-
-## Stack
-
-| | |
-|---|---|
-| Framework | Next.js 16 (App Router) |
-| Lenguaje | TypeScript 5 |
-| Estilos | Tailwind CSS 4 |
-| Gráficos | Recharts |
-| Datos | API de Mercado Público (ChileCompra) |
-
-## Estructura
-
-```
-src/
-├── app/
-│   ├── api/stats/
-│   │   ├── mirubro/route.ts        # Distribución por rubro (API real)
-│   │   └── transparencia/route.ts  # Actividad diaria y semanal (API real)
-│   ├── layout.tsx
-│   └── page.tsx                    # Shell principal con navegación por tabs
-│
-├── components/
-│   ├── common/                     # AnimNum, Stat, Badge, Section, ChartTooltip
-│   └── layout/                     # Header, NavBar, Footer
-│
-├── features/                       # Un directorio por sección del dashboard
-│
-└── lib/
-    ├── mercadopublico.ts           # Cliente de la API de Mercado Público
-    ├── data.ts                     # Datos de ejemplo de las secciones sin API
-    ├── tokens.ts                   # Design tokens
-    └── types.ts                    # Tipos compartidos
-```
+- Cada orden cuenta completa en el rubro de su línea de mayor monto. Los montos incluyen impuestos.
+- Quedan fuera de los totales las órdenes que ChileCompra marca como erróneas y las que superan 10 veces el tope legal de su tipo de compra. La página informa cuántas son.
+- No se publican nombres de personas naturales ni los textos libres de las órdenes.
+- La competencia se mide solo en licitaciones públicas ya adjudicadas.
 
 ## Instalación
 
-### Requisitos
-
-- [Node.js](https://nodejs.org/) 20.9 o superior (lo exige Next.js 16)
-- Un ticket de la API de Mercado Público ([solicitar aquí](https://api.mercadopublico.cl/modules/IniciarSesion.aspx))
-
-### Pasos
+Requisitos: [Node.js](https://nodejs.org/) 20.9 o superior y Python 3.12 o superior (sin paquetes adicionales).
 
 ```bash
 git clone https://github.com/josefuentes54/compras-transparentes-cl.git
@@ -81,17 +31,31 @@ cd compras-transparentes-cl
 npm install
 ```
 
-Crea un archivo `.env.local` en la raíz con tu ticket (está en `.gitignore`):
+Los datos no vienen en el repositorio. Para bajar todos los meses desde enero de 2026 (unos 100 MB cada uno):
 
 ```bash
-MERCADO_PUBLICO_TICKET=tu_ticket
+python scripts/actualizar_datos.py descargar datos
 ```
 
+O descarga solo los que quieras en una carpeta con esta forma:
+
+```
+datos/
+├── oc/2026-11.zip     # https://transparenciachc.blob.core.windows.net/oc-da/2026-11.zip
+├── lic/2026-11.zip    # https://transparenciachc.blob.core.windows.net/lic-da/2026-11.zip
+└── err/err.csv        # https://transparenciachc.blob.core.windows.net/oc-da/hist_OC_erroneas.csv
+```
+
+En el origen, los meses de un dígito van sin cero (`2026-1.zip`); en tu carpeta, con cero (`2026-01.zip`). Luego:
+
 ```bash
+python scripts/preparar_datos.py datos public/data
 npm run dev
 ```
 
 Abre [http://localhost:3000](http://localhost:3000).
+
+El script guarda `ids.json` en la carpeta de datos. Consérvalo: mantiene estables los enlaces a organismos y empresas.
 
 ## Comandos
 
@@ -99,7 +63,34 @@ Abre [http://localhost:3000](http://localhost:3000).
 npm run dev          # Servidor de desarrollo
 npm run build        # Build de producción
 npm run lint         # ESLint
+npm test             # Tests de la preparación de datos
 ```
+
+## Estructura
+
+```
+scripts/preparar_datos.py    # De los archivos de ChileCompra a los JSON de la página
+scripts/actualizar_datos.py  # Descarga, control y selección de lo que cambió
+worker/index.ts              # Entrega /data/* desde Cloudflare R2
+src/app/                     # Página y estilos base
+src/features/explorador/     # Vistas, gráficos, buscador y lectura de datos
+src/lib/mercadopublico.ts    # Cliente de la API de Mercado Público (aún sin uso)
+```
+
+## Publicación y actualización diaria
+
+La página es estática (`npm run build` la deja en `out/`) y los datos viven aparte, en un bucket de Cloudflare R2. `wrangler.jsonc` une ambas partes en un Worker.
+
+`.github/workflows/actualizar-datos.yml` corre una vez al día: descarga los archivos de ChileCompra, los procesa, los compara con la última publicación y sube solo lo que cambió. Se detiene, y la página sigue con los datos anteriores, si un mes pierde más de 2% de sus órdenes, si el monto de un mes cerrado varía más de 10% o si aparece una orden nueva de $100 mil millones o más. Tras revisar el aviso, se puede correr a mano marcando «forzar».
+
+Para activarla:
+
+1. Crea el bucket `compras-transparentes` (privado) y sube `datos/ids.json` como `estado/ids.json`.
+2. Crea un token de R2 con permiso *Object Read & Write* solo sobre ese bucket.
+3. En GitHub, guarda los secretos `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`, y las variables `CLOUDFLARE_ACCOUNT_ID` y `R2_BUCKET`. Sin `R2_BUCKET` la tarea no corre.
+4. Corre la tarea a mano una vez, para la primera carga, y luego publica la página con `npx wrangler deploy`.
+
+GitHub solo ejecuta tareas programadas desde la rama principal, y en repositorios públicos las desactiva tras 60 días sin actividad.
 
 ## Aviso
 

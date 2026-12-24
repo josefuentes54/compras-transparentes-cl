@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "compras-transparentes",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/data/*"]
+  },
+  "r2_buckets": [{ "binding": "DATOS", "bucket_name": "compras-transparentes" }]
+}

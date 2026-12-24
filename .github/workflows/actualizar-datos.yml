@@ -1,0 +1,65 @@
+name: Actualizar datos
+
+on:
+  schedule:
+    # ChileCompra publica las órdenes cerca de las 11:00 UTC y las licitaciones hacia las 15:00.
+    - cron: "37 16 * * *"
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: Publicar aunque el control detecte cambios raros (revísalos antes)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: actualizar-datos
+
+jobs:
+  actualizar:
+    # Apagada hasta que exista la variable R2_BUCKET en el repositorio.
+    if: vars.R2_BUCKET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BUCKET: s3://${{ vars.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Traer el estado de la última publicación
+        env: &r2
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          aws s3 cp --recursive --only-show-errors "$BUCKET/estado/" datos/
+          # Sin los números fijos cambiarían todos los enlaces compartidos.
+          test -s datos/ids.json
+
+      - name: Descargar de ChileCompra
+        run: python3 scripts/actualizar_datos.py descargar datos
+
+      - name: Procesar
+        run: python3 scripts/preparar_datos.py datos salida
+
+      - name: Controlar y preparar el envío
+        run: python3 scripts/actualizar_datos.py comparar datos salida envio ${{ inputs.forzar && '--forzar' || '' }}
+
+      - name: Subir
+        env: *r2
+        run: |
+          aws configure set default.s3.max_concurrent_requests 40
+          subir() { aws s3 cp --recursive --only-show-errors --content-type application/json "$@"; }
+          aws s3 cp --only-show-errors datos/ids.json "$BUCKET/estado/ids.json"
+          # Si la subida se corta, la próxima vez se vuelve a enviar todo.
+          aws s3 rm --only-show-errors "$BUCKET/estado/huellas.json"
+          if [ -d envio/data ]; then subir --content-encoding gzip envio/data "$BUCKET/data/"; fi
+          subir --content-encoding gzip envio/indice "$BUCKET/data/"
+          subir envio/estado "$BUCKET/estado/"

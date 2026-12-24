@@ -1,0 +1,93 @@
+import { useId, useMemo, useState } from "react";
+import { sinTildes, type Dimension, type Indice } from "./datos";
+import s from "./explorador.module.css";
+
+type Opcion = { dim: Dimension; id: number; nombre: string; tipo: string; clave: string };
+type Props = { indice: Indice; empresas: string[] | null; alElegir: (dim: Dimension, id: number) => void };
+
+export function Buscador({ indice, empresas, alElegir }: Props) {
+  const [q, setQ] = useState("");
+  const [abierto, setAbierto] = useState(false);
+  const [activo, setActivo] = useState(0);
+  const idLista = useId();
+
+  const opciones = useMemo(() => {
+    const crear = (dim: Dimension, tipo: string, nombres: string[]): Opcion[] =>
+      nombres.map((nombre, id) => ({ dim, id, nombre, tipo, clave: sinTildes(nombre) }));
+    return [
+      ...crear("rubro", "Rubro", indice.rubros),
+      ...crear("region", "Región", indice.regiones),
+      ...crear("org", "Organismo", indice.organismos.map((o) => o[0])),
+      ...crear("emp", "Empresa", empresas ?? []),
+    ].filter((o) => o.nombre);
+  }, [indice, empresas]);
+
+  const palabras = sinTildes(q).split(/\s+/).filter(Boolean);
+  const largo = palabras.join("").length;
+  const resultados =
+    largo < 2
+      ? []
+      : opciones
+          .filter((o) => palabras.every((p) => o.clave.includes(p)))
+          .sort((a, b) => Number(b.clave.startsWith(palabras[0])) - Number(a.clave.startsWith(palabras[0])))
+          .slice(0, 8);
+  const visible = abierto && largo >= 2;
+
+  function elegir(o: Opcion) {
+    alElegir(o.dim, o.id);
+    setQ("");
+    setAbierto(false);
+  }
+
+  return (
+    <div className={s.buscador}>
+      <input
+        type="search"
+        role="combobox"
+        aria-label="Buscar organismo, empresa, rubro o región"
+        aria-expanded={visible}
+        aria-controls={idLista}
+        aria-activedescendant={visible && resultados[activo] ? `${idLista}-${activo}` : undefined}
+        placeholder="Busca tu municipalidad, un hospital, una empresa…"
+        autoComplete="off"
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setActivo(0);
+          setAbierto(true);
+        }}
+        onFocus={() => setAbierto(true)}
+        onBlur={() => setAbierto(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setAbierto(false);
+          if (e.key === "Enter" && resultados[activo]) elegir(resultados[activo]);
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const paso = e.key === "ArrowDown" ? 1 : -1;
+            setActivo((a) => (a + paso + resultados.length) % Math.max(resultados.length, 1));
+          }
+        }}
+      />
+      {visible && (
+        <ul id={idLista} role="listbox" className={s.resultados}>
+          {resultados.map((o, i) => (
+            <li
+              key={`${o.dim}${o.id}`}
+              id={`${idLista}-${i}`}
+              role="option"
+              aria-selected={i === activo}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                elegir(o);
+              }}
+            >
+              <span>{o.nombre}</span>
+              <small>{o.tipo}</small>
+            </li>
+          ))}
+          {!resultados.length && <li className={s.sinResultados}>Nada con ese nombre. Prueba con menos palabras.</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
