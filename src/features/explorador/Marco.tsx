@@ -7,7 +7,8 @@ const SECCIONES = [
   ["licitaciones", "Licitaciones", "/?ver=licitaciones"],
   ["comparar", "Comparar", "/?comparar="],
   ["graficos", "Gráficos", "/?ver=graficos"],
-  ["ayuda", "Cómo leer los datos", "/?ver=ayuda"],
+  ["postular", "Cómo postular", "/?ver=postular"],
+  ["ayuda", "Ayuda", "/?ver=ayuda"],
 ] as const;
 export type Seccion = (typeof SECCIONES)[number][0];
 
