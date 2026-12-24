@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CORREO } from "./correo";
 import { entero, leerPeriodo, type Indice } from "./datos";
 import s from "./marco.module.css";
 
@@ -44,6 +45,7 @@ export function Pie({ indice }: { indice: Indice | null }) {
         <div>
           <p className={s.pieMarca}>Compras Transparentes</p>
           <p>Las compras del Estado de Chile, a la vista de todos.</p>
+          <p className={s.pieContacto}><Link href="/contacto">Contáctanos</Link><a href={`mailto:${CORREO}`}>{CORREO}</a></p>
         </div>
         <nav aria-label="Pie de página"><Enlaces /></nav>
         <div className={s.pieDatos}>

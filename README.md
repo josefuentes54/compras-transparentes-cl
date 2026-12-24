@@ -77,7 +77,7 @@ scripts/preparar_datos.py    # De los archivos de ChileCompra a los JSON de la p
 scripts/actualizar_datos.py  # Descarga, control y selección de lo que cambió
 scripts/actualizar.sh        # Une los pasos y sube cada año a R2 (lo usa GitHub)
 scripts/fichas.py            # Nombre y resumen anual de cada organismo, para sus páginas y el mapa del sitio
-worker/index.ts              # Entrega /data/* desde Cloudflare R2
+worker/index.ts              # Entrega /data/* desde Cloudflare R2 y recibe el formulario de contacto
 src/app/                     # Direcciones, títulos y mapa del sitio
 src/features/explorador/     # Vistas, gráficos, buscador y lectura de datos
 src/lib/mercadopublico.ts    # Cliente de la API de Mercado Público (aún sin uso)
@@ -98,6 +98,7 @@ Para activarla:
 3. En GitHub, guarda los secretos `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`, y las variables `CLOUDFLARE_ACCOUNT_ID` y `R2_BUCKET`. Sin `R2_BUCKET` la tarea no corre.
 4. Corre la tarea a mano una vez, para la primera carga, y luego publica la página con `npx wrangler deploy`.
 
+El formulario de contacto envía con Email Routing: guarda el correo que lo recibe, ya verificado en Cloudflare, con `npx wrangler secret put DESTINO`.
 
 Cada enero, corre `python scripts/fichas.py` y vuelve a publicar: actualiza el resumen de cada organismo con el año recién cerrado y suma los organismos nuevos.
 
