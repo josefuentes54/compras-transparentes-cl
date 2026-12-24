@@ -133,18 +133,19 @@ class HiloFalso:
 
 
 class PorAno(unittest.TestCase):
-    def procesar(self, d, anio, meses):
+    def procesar(self, d, anio, meses, postulan=(("7", True), ("9", False), (None, True), (None, False)), rut=None):
         c, s = Path(d, "c"), Path(d, f"s{anio}")
         for t in ("oc", "lic"):
             (c / t).mkdir(parents=True, exist_ok=True)
             for viejo in (c / t).iterdir():
                 viejo.unlink()
             for m in meses:
-                (c / t / f"{m}.zip").touch()
+                with zipfile.ZipFile(c / t / f"{m}.zip", "w") as z:
+                    z.writestr("a.csv", m)
         fuera = {"chilecompra": {}, "tope": {}, "moneda": {}}
-        postulan = [("99", "nombre antiguo", *p) for p in (("7", True), ("9", False), (None, True), (None, False))]
+        postulan = [("99", "nombre antiguo", *p) for p in postulan]
         with mock.patch.object(prep, "leer_erroneas", lambda r: set()), mock.patch.object(prep, "ProcessPoolExecutor", HiloFalso), \
-                mock.patch.object(prep, "leer_mes", lambda oc, lic, e: (meses[oc.stem], [("99", "nombre antiguo", 6, "salud", "medicamentos", 2)], fuera, {"99": "hospital uno"}, postulan, {"7": "Razón Siete SpA", "9": "Nueve Ltda"})):
+                mock.patch.object(prep, "leer_mes", lambda oc, lic, e: (meses[oc.stem], [("99", "nombre antiguo", 6, "salud", "medicamentos", 2)], fuera, {"99": "hospital uno"}, postulan, {"7": "Razón Siete SpA", "9": "Nueve Ltda", "76-1": "", "77-2": ""}, rut or {})):
             prep.main(c, s)
         for nombre in ("catalogo.json", "anual", "nombres"):  # lo que cruza años queda como "previo"
             (c / "previo").mkdir(exist_ok=True)
@@ -192,6 +193,14 @@ class PorAno(unittest.TestCase):
             self.assertEqual(leer("2026/postula/global.json"), r)
             self.assertEqual(leer("2026/postula/emp/2.json"), [[2, 0, 2, 0]])
 
+    def test_une_por_rut_a_quien_viene_sin_codigo(self):
+        with tempfile.TemporaryDirectory() as d:
+            postulan = [("7", True), ("76-1", False), ("77-2", True)]  # el 77-2 no aparece con código en todo el año
+            leer = self.procesar(d, 2014, {"2014-03": [orden("A", 1, 7, 10)]}, postulan, {"76-1": "7"})
+            r = leer("2014/postula/global.json")
+            self.assertEqual(r["filas"], [[0, 2, 1], [1, 1, 1]])
+            self.assertEqual(r["nombres"], {"0": "Empresa 7", "1": ""})
+
     def test_borra_el_nombre_de_quien_ya_no_es_empresa(self):
         with tempfile.TemporaryDirectory() as d:
             self.procesar(d, 2015, {"2015-03": [orden("D", 1, 7, 10)]})
@@ -225,6 +234,14 @@ class Ranking(unittest.TestCase):
 
 
 class Lectura(unittest.TestCase):
+    def test_archivo_que_repite_otro_mes(self):
+        with tempfile.TemporaryDirectory() as d:
+            rutas = [Path(d, f"{m}.zip") for m in "123"]
+            for ruta, texto in zip(rutas, ("marzo", "marzo", "mayo")):
+                with zipfile.ZipFile(ruta, "w") as z:
+                    z.writestr(f"{ruta.stem}.csv", texto)
+            self.assertEqual(prep.sin_repetidos(rutas), [rutas[0], None, rutas[2]])
+
     def test_encabezado_con_tilde(self):
         with tempfile.TemporaryDirectory() as d:
             ruta = Path(d, "a.zip")
@@ -246,6 +263,9 @@ class Lectura(unittest.TestCase):
 
 
 class Privacidad(unittest.TestCase):
+    def test_y_otros_con_doble_espacio(self):
+        self.assertTrue(prep.no_publicable("Ferreteria Sur S.A.  y  otros"))
+
     def test_solo_empresas_con_rut_valido(self):
         dv = prep.digito_verificador
         self.assertTrue(prep.es_empresa(f"76.123.456-{dv(76123456)}", "Comercial SpA"))
