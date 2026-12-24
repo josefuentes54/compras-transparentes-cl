@@ -11,6 +11,8 @@ import { Aviso, Cabecera, Pie } from "./Marco";
 import e from "./explorador.module.css";
 import s from "./inicio.module.css";
 
+const TITULO = "Las compras del Estado en tres gráficos";
+
 /** El Estado completo en pocos gráficos, para leer de corrido. */
 export function Graficos() {
   const indice = useDatos<Indice>("catalogo.json");
@@ -19,7 +21,12 @@ export function Graficos() {
     <div className={`${e.raiz} ${s.inicio}`}>
       <Cabecera activa="graficos" />
       <main className={s.cuerpo}>
-        {indice.dato && anual.dato ? <Contenido indice={indice.dato} filas={anual.dato} /> : <Aviso error={indice.error || anual.error} />}
+        {indice.dato && anual.dato ? <Contenido indice={indice.dato} filas={anual.dato} /> : (
+          <>
+            <div className={s.titular}><h1>{TITULO}</h1><p>Cuánto compra, en qué y cómo elige a quién comprarle.</p></div>
+            <Aviso error={indice.error || anual.error} />
+          </>
+        )}
       </main>
       <Pie indice={indice.dato} />
     </div>
@@ -52,7 +59,7 @@ function Contenido({ indice, filas }: { indice: Indice; filas: FilaSerie[] }) {
   return (
     <>
       <div className={s.titular}>
-        <h1>Las compras del Estado en tres gráficos</h1>
+        <h1>{TITULO}</h1>
         <p>
           En {anio}{hasta && `, hasta el ${hasta}`}, el Estado compró <strong>{pesos(monto)}</strong>. Son unos {pesos(porDia)} al
           día, en {entero(ordenes)} <Termino nombre="órdenes de compra" texto={PALABRAS[0][1]} />.

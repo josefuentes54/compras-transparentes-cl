@@ -47,12 +47,12 @@ export function Comparador({ pedido, anioPedido }: { pedido: string; anioPedido:
     <div className={`${e.raiz} ${s.inicio}`}>
       <Cabecera activa="comparar" />
       <main className={s.cuerpo}>
+        <div className={s.titular}>
+          <h1>Compara dos organismos</h1>
+          <p>Dos municipalidades, dos hospitales o los que quieras: cuánto compran, en qué y cómo.</p>
+        </div>
         {!indice ? <Aviso error={error} /> : (
           <>
-            <div className={s.titular}>
-              <h1>Compara dos organismos</h1>
-              <p>Dos municipalidades, dos hospitales o los que quieras: cuánto compran, en qué y cómo.</p>
-            </div>
             <section className={`${s.bloque} ${c.elegir}`} aria-label="Qué comparar">
               {([0, 1] as const).map((i) => (
                 <div key={i} className={c.lado} data-lado={i}>
