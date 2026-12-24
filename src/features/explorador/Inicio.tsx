@@ -6,6 +6,7 @@ import { anioVigente, useDatos, type Indice } from "./datos";
 import { abrir, enlace, enlaceFicha } from "./filtros";
 import { Cabecera, Pie } from "./Marco";
 import { Persona } from "./Oferentes";
+import { Ritmo } from "./Ritmo";
 import e from "./explorador.module.css";
 import s from "./inicio.module.css";
 
@@ -32,16 +33,20 @@ export function Inicio() {
       <Cabecera />
       <main>
         <section className={s.entrada}>
-          <h1>Mira qué compra el Estado con la plata de todos</h1>
-          <p className={s.bajada}>
-            Busca una municipalidad, un hospital, un ministerio o una empresa. Verás sus compras en gráficos fáciles de entender.
-          </p>
-          <Buscador key={pregunta.vez} inicial={pregunta.texto} indice={indice} empresas={empresas.dato}
-            alElegir={abrir} alEnfocar={() => setBuscando(true)} />
-          <p className={s.ejemplos}>
-            <span>Por ejemplo:</span>
-            {EJEMPLOS.map(([org, nombre]) => <Link key={org} href={enlaceFicha(org)}>{nombre}</Link>)}
-          </p>
+          <div className={s.buscar}>
+            <Link href="/?ver=ayuda" className={s.oficial}>Datos oficiales de ChileCompra desde 2007, al día</Link>
+            <h1>Mira qué compra el Estado con la plata de todos</h1>
+            <p className={s.bajada}>
+              Busca una municipalidad, un hospital, un ministerio o una empresa. Verás sus compras en gráficos fáciles de entender.
+            </p>
+            <Buscador key={pregunta.vez} inicial={pregunta.texto} indice={indice} empresas={empresas.dato}
+              alElegir={abrir} alEnfocar={() => setBuscando(true)} />
+            <p className={s.ejemplos}>
+              <span>Por ejemplo:</span>
+              {EJEMPLOS.map(([org, nombre]) => <Link key={org} href={enlaceFicha(org)}>{nombre}</Link>)}
+            </p>
+          </div>
+          <Ritmo indice={indice} />
           <Chile indice={indice} />
         </section>
 
@@ -97,10 +102,6 @@ export function Inicio() {
               <li><strong>Mira su ficha</strong> Un resumen de cuánto compra, en qué y a quién. Toca lo que te interese para ver el detalle.</li>
               <li><strong>Compárala y compártela</strong> <span><Link href="/?comparar=">Ponla al lado de otra</Link>, o envía su enlace por WhatsApp.</span></li>
             </ol>
-            <p>
-              Son datos oficiales de ChileCompra desde 2007, y se actualizan cada día.{" "}
-              <Link href="/?ver=ayuda">Cómo leer los datos</Link>
-            </p>
           </section>
         </div>
       </main>

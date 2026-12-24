@@ -1,15 +1,18 @@
 .inicio { --forma-agil: #12936a; --forma-convenio: #eda100; --forma-trato: #d4437a; --forma-otras: #9aa3bd; }
 
-.entrada { padding: 72px max(20px, calc((100% - 1160px) / 2)) 36px; background: var(--tinta); color: #fff; }
-.entrada h1 { max-width: 17ch; font-size: clamp(38px, 6.4vw, 76px); font-weight: 700; line-height: 1.02; letter-spacing: -0.03em; text-wrap: balance; }
+.entrada { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 0 56px; align-items: center; padding: 56px max(20px, calc((100% - 1160px) / 2)) 36px; background: var(--tinta); color: #fff; }
+.entrada h1 { max-width: 17ch; font-size: clamp(38px, 5.6vw, 68px); font-weight: 700; line-height: 1.02; letter-spacing: -0.03em; text-wrap: balance; }
 .bajada { max-width: 52ch; margin-top: 20px; font-size: clamp(18px, 1.8vw, 21px); color: #d6dcf3; }
 .entrada [role="combobox"] { min-height: 64px; font-size: 18px; }
-.entrada > div:not(.chile) { max-width: 680px; margin: 28px 0 0; color: var(--tinta); }
+.oficial { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 14px; color: #fff; font-size: 17px; font-weight: 600; text-decoration-line: underline; text-underline-offset: 5px; text-decoration-color: rgb(255 255 255 / 0.4); }
+.oficial::before { content: "✓"; display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--sol); color: var(--tinta); font-size: 14px; font-weight: 700; }
+.oficial:hover { color: var(--sol); }
+.buscar > div { max-width: 680px; margin: 28px 0 0; color: var(--tinta); }
 .ejemplos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 12px; color: #d6dcf3; }
 .ejemplos a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-weight: 600; text-underline-offset: 5px; text-decoration-color: var(--sol); }
 .ejemplos a:hover { color: var(--sol); }
-.chile { margin-top: 28px; }
-.chile select { min-height: 44px; max-width: 100%; margin-bottom: 8px; padding: 0 12px; border: 1.5px solid rgb(255 255 255 / 0.4); border-radius: 12px; background: var(--tinta); color: var(--sol); font-weight: 600; cursor: pointer; }
+.chile { grid-column: 1 / -1; margin-top: 28px; }
+.entrada .chile select { min-height: 44px; max-width: 100%; margin-bottom: 8px; padding: 0 12px; border: 1.5px solid rgb(255 255 255 / 0.4); border-radius: 12px; background: var(--tinta); color: var(--sol); font-weight: 600; cursor: pointer; }
 .chile svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chile path { fill: var(--azul-2); stroke: var(--tinta); stroke-width: 2.5; transition: fill 0.15s; }
 .chile a:nth-child(even) path { fill: #4f70e3; }
@@ -35,7 +38,6 @@
 .pasos li { counter-increment: paso; color: var(--tinta-2); font-size: 17px; }
 .pasos li::before { content: counter(paso); display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 14px; border-radius: 50%; background: var(--sol); color: var(--tinta); font: 700 22px/1 var(--f-titulo), system-ui, sans-serif; }
 .pasos strong { display: block; margin-bottom: 4px; color: var(--tinta); font: 700 22px/1.2 var(--f-titulo), system-ui, sans-serif; }
-.pasos > p { font-size: 17px; }
 .pasos a, .leer :is(li, p) a, .titular p a, .fuente a { color: var(--azul); font-weight: 600; text-underline-offset: 4px; }
 
 .vender { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 28px; }
@@ -161,14 +163,18 @@
 .leer summary { min-height: 48px; padding: 12px 0; font-weight: 600; cursor: pointer; }
 .leer details p { padding-bottom: 14px; color: var(--tinta-2); }
 
+@media (max-width: 1060px) {
+  .entrada { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+}
 @media (max-width: 800px) {
-  .entrada { padding: 36px 20px 24px; }
-  .entrada > div:not(.chile) { margin-top: 24px; }
+  .entrada { padding: 24px 20px; }
+  .buscar { margin-bottom: 24px; }
+  .buscar > div { margin-top: 24px; }
   .entrada [role="combobox"] { min-height: 58px; font-size: 16px; }
   .chile { margin-top: 20px; }
   .cuerpo { gap: 12px; padding: 0 12px 32px; }
   .temas { padding: 40px 0 0; }
-  .temas > h2, .pasos > h2, .pasos > p, .pasos ol, .titular { padding-inline: 8px; }
+  .temas > h2, .pasos > h2, .pasos ol, .titular { padding-inline: 8px; }
   .temas ul { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 20px; }
   .temas :is(a, button) { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 16px; align-items: start; padding: 18px 16px; }
   .temas strong { font-size: 20px; }
