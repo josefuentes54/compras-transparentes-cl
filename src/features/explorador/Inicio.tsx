@@ -80,6 +80,16 @@ export function Inicio() {
             </ul>
           </section>
 
+          <section className={`${s.bloque} ${s.vender}`}>
+            <div>
+              <h2>¿Y si quiero venderle al Estado?</h2>
+              <p className={s.texto}>
+                Puede postular una empresa o una persona. Mira paso a paso cómo funciona Mercado Público y cómo se elige a quien gana.
+              </p>
+            </div>
+            <Link href="/?ver=postular" className={s.boton}>Ver cómo postular</Link>
+          </section>
+
           <section className={s.pasos}>
             <h2>Así se usa</h2>
             <ol>

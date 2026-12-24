@@ -1,0 +1,34 @@
+.requisitos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin: 26px 0 28px; counter-reset: requisito; }
+.requisitos li { padding-top: 14px; border-top: 3px solid var(--sol); color: var(--tinta-2); font-size: 17px; }
+.requisitos strong { display: block; margin-bottom: 4px; color: var(--tinta); font: 700 22px/1.2 var(--f-titulo), system-ui, sans-serif; }
+
+.formas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.formas button { min-height: 48px; padding: 0 20px; border: 1.5px solid var(--linea); border-radius: 12px; background: none; font-weight: 600; }
+.formas button:hover { border-color: var(--tinta); }
+.formas button[aria-pressed="true"] { border-color: var(--tinta); background: var(--tinta); color: #fff; }
+
+/* Una línea de tiempo: arriba lo que hace el Estado, abajo lo que haces tú. */
+.flujo { display: grid; grid-template-columns: repeat(var(--pasos), minmax(0, 1fr)); grid-template-rows: auto 40px auto; row-gap: 14px; counter-reset: paso; }
+.flujo li { position: relative; display: grid; grid-row: span 3; grid-template-rows: subgrid; counter-increment: paso; }
+.flujo li::before { content: counter(paso); z-index: 1; grid-area: 2 / 1; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--azul); color: #fff; font: 700 18px/1 var(--f-titulo), system-ui, sans-serif; }
+.flujo li:not(:last-child)::after { content: ""; grid-row: 2; grid-column: 1; align-self: center; height: 3px; background: var(--azul-3); }
+.flujo li > div { grid-row: 1; grid-column: 1; align-self: end; margin-right: 10px; padding: 14px; border-radius: 14px; background: var(--azul-4); }
+.flujo [data-tuyo]::before { background: var(--sol); color: var(--tinta); }
+.flujo li[data-tuyo] > div { grid-row: 3; align-self: start; background: #fff0b8; }
+.flujo strong { display: block; margin: 2px 0 4px; font: 700 18px/1.2 var(--f-titulo), system-ui, sans-serif; }
+.flujo p { font-size: 15px; }
+.quien { font-size: 14px; font-weight: 600; color: var(--tinta-2); }
+.clave { max-width: 72ch; margin-top: 26px; padding-left: 18px; border-left: 3px solid var(--sol); font-size: 17px; }
+
+@media (max-width: 960px) {
+  .flujo { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 0; }
+  .flujo li { grid-row: auto; grid-template: auto / 40px minmax(0, 1fr); column-gap: 14px; padding-bottom: 14px; }
+  .flujo li::before, .flujo li > div, .flujo li[data-tuyo] > div { grid-row: 1; }
+  .flujo li > div, .flujo li[data-tuyo] > div { grid-column: 2; align-self: start; margin-right: 0; }
+  .flujo li:not(:last-child)::after { position: absolute; grid-area: auto; align-self: stretch; inset: 0 auto 0 18.5px; width: 3px; height: auto; }
+}
+@media (max-width: 800px) {
+  .requisitos { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .formas { display: grid; grid-template-columns: 1fr 1fr; }
+  .formas button { padding: 6px 10px; }
+}

@@ -33,11 +33,15 @@
 .aviso h1 { font-size: 28px; color: var(--tinta); }
 .aviso button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--azul); color: #fff; font-weight: 600; }
 
+@media (max-width: 1180px) {
+  .cabecera[data-buscador] { flex-wrap: wrap; }
+  .cabecera[data-buscador] .barra { margin-left: auto; }
+  .cabecera > div { flex-basis: 100%; max-width: none; order: 5; }
+}
 @media (max-width: 960px) {
   .cabecera { flex-wrap: wrap; padding: 10px 16px; }
   .barra { display: none; }
   .menu { display: block; }
-  .cabecera > div { flex-basis: 100%; max-width: none; order: 5; }
 }
 @media (max-width: 800px) {
   .pie { padding: 40px 20px 24px; }

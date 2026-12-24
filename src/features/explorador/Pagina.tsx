@@ -8,6 +8,7 @@ import { Ficha } from "./Ficha";
 import { Graficos } from "./Graficos";
 import { Inicio } from "./Inicio";
 import { Licitaciones } from "./Licitaciones";
+import { Postular } from "./Postular";
 
 /** Qué página pide la dirección. Con un período o un filtro, y nada más, es el explorador. */
 export function Pagina() {
@@ -19,6 +20,7 @@ export function Pagina() {
   switch (q.get("ver")) {
     case "licitaciones": return <Licitaciones />;
     case "graficos": return <Graficos />;
+    case "postular": return <Postular />;
     case "ayuda": return <Ayuda />;
   }
   return q.size ? <Explorador /> : <Inicio />;
