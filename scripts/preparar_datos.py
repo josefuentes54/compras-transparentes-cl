@@ -368,16 +368,20 @@ def main(carpeta, destino):
             licitaciones[org] += cantidad
         filas = sorted([org, -1 if prov is None else provs(prov, razones[prov]), *v] for (org, prov), v in postula.items())
 
+        listados = {}  # las que alguna ficha nombra y enlaza
+
         def ficha(nombre, suyas, cuantas):
             """`suyas`: [empresa (-1: personas naturales), postuló, ganó]"""
             empresas = [f for f in suyas if f[0] >= 0]
             # Las que más postulan y las que más ganan.
             listadas = sorted({tuple(f) for i in (1, 2) for f in sorted(empresas, key=lambda f: (-f[i], -f[3 - i], f[0]))[:TOP_POSTULANTES]},
                               key=lambda f: (-f[1], -f[2], f[0]))
+            nombres = {f[0]: provs.valores[f[0]] for f in listadas}
+            listados.update(nombres)
             guardar(f"{anio}/postula/{nombre}.json", {
                 "licitaciones": cuantas, "empresas": len(empresas), "postulaciones": sum(f[1] for f in suyas),
                 "personas": next((f[1:] for f in suyas if f[0] < 0), [0, 0]),
-                "nombres": {f[0]: provs.valores[f[0]] for f in listadas}, "filas": listadas,
+                "nombres": nombres, "filas": listadas,
             })
 
         ficha("global", proyectar(filas, 1), sum(licitaciones.values()))
@@ -386,6 +390,7 @@ def main(carpeta, destino):
                 ficha(f"org/{org}", [f[1:] for f in suyas], licitaciones[org])
         for g, suyas in agrupar((f for f in filas if f[1] >= 0), lambda f: f[1] % GRUPOS).items():
             guardar(f"{anio}/postula/emp/{g}.json", sorted([f[1], f[0], *f[2:]] for f in suyas))
+        return listados
 
     fichas, top, top_org, top_emp, lics_anio, nombre_cod = [], [], defaultdict(list), defaultdict(list), Counter(), {}
     razones, postula = {}, defaultdict(lambda: [0, 0])  # (organismo, código de proveedor o None): [postuló, ganó]
@@ -461,7 +466,7 @@ def main(carpeta, destino):
         i = provs.pos.get(clave)
         if razon and i is not None and provs.valores[i] == "":
             provs.valores[i] = razon
-    guardar_postulantes()
+    postulantes = guardar_postulantes()
 
     total = [[*k, *v] for k, v in sorted(anual.items())]
     ventas = Counter()
@@ -486,7 +491,8 @@ def main(carpeta, destino):
     for tipo in ("rubro", "org", "emp"):
         for k, filas in serie[tipo].items():
             guardar(f"{anio}/serie/{tipo}/{k}.json", filas)
-    guardar(f"{anio}/empresas.json", {k: provs.valores[k] for k in sorted(ventas)})
+    # También las que solo postularon: su página se abre desde las fichas.
+    guardar(f"{anio}/empresas.json", {k: provs.valores[k] for k in sorted({*ventas, *postulantes})})
     guardar(f"{anio}/productos.json", {i: v for i, v in enumerate(prods.valores) if v is not None})
 
     # Series por año, con la misma forma que las del mes pero el año en la primera columna.

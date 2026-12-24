@@ -184,7 +184,7 @@ class PorAno(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             sin_nombre = (*orden("A", 1, 7, 10)[:10], "", 10)
             leer = self.procesar(d, 2026, {"2026-01": [sin_nombre], "2026-02": [orden("B", 1, 8, 5)]})
-            self.assertEqual(leer("2026/empresas.json"), {"0": "Razón Siete SpA", "1": "Empresa 8"})
+            self.assertEqual(leer("2026/empresas.json"), {"0": "Razón Siete SpA", "1": "Empresa 8", "2": "Nueve Ltda"})
             r = leer("2026/postula/org/0.json")
             self.assertEqual(r["filas"], [[0, 2, 2], [2, 2, 0]])  # [empresa, postuló, ganó]
             self.assertEqual((r["licitaciones"], r["empresas"], r["postulaciones"], r["personas"]), (2, 2, 8, [4, 2]))
@@ -200,7 +200,7 @@ class PorAno(unittest.TestCase):
             self.assertEqual(leer("nombres/0.json"), {"0": "Empresa 7"})  # aún vale en 2015
             leer = self.procesar(d, 2015, {"2015-03": [orden("D", 1, None, 10)]})
             self.assertEqual(leer("nombres/0.json"), {})
-            self.assertEqual(leer("2015/empresas.json"), {})
+            self.assertEqual(leer("2015/empresas.json"), {"0": "Razón Siete SpA", "1": "Nueve Ltda"})  # solo postulantes, sin el nombre viejo
 
 
     def test_no_conserva_un_nombre_de_pila_ya_guardado(self):
