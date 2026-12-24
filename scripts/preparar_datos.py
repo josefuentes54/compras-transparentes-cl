@@ -42,6 +42,12 @@ GIRO = re.compile(
     r"\b(chile|servicios|transportes|constructora|construccion(es)?|ingenieria|comercializadora|distribuidora|importadora"
     r"|consultor(a|es|ia)|laboratorios?|clinica|farmacia|tecnologias?|soluciones|inversiones|asesorias|capacitacion|editorial"
     r"|imprenta|ferreteria|automotriz|maquinarias?|alimentos|seguridad|equipos|insumos|telecomunicaciones|comunicaciones)\b")
+# Palabras que solo encabezan el nombre de una institución o un negocio.
+INSTITUCION = re.compile(
+    r"(fundacion|fund|corporacion|corp|universidad|pontificia|instituto|institutos|centro|club|colegio|escuela|asociacion|asoc|agrupacion"
+    r"|organizacion|ong|cooperativa|conjunto|hospital|sanatorio|municipalidad|parroquia|obispado|radio|diario|hotel|hotelera|hostal|hosteria"
+    r"|restaurante?|restoran|panaderia|carniceria|supermercado|libreria|optica|funeraria|taller|buses|transporte|turismo|producciones"
+    r"|productora|automotora|agrocomercial|administradora|inmobiliaria|jardin|hogar|vina|puerto|grupo)\b")
 CON_CONTACTO = re.compile(r"@|www|https?:|(\d\W*){6}")
 NOMBRE_DE_PERSONAS = re.compile(r"\b(sucesion|suc|comunidad|y otr[oa]s?)\b")
 GRUPOS = 256  # archivos en que se reparten las empresas
@@ -52,6 +58,7 @@ TOP = 1000
 # organismo y empresa van solo sus órdenes más grandes: con todo, el archivo pesaría 5 MB.
 EMPRESAS_ANIO = 1500
 TOP_ORG, TOP_EMP = 40, 10
+TOP_POSTULANTES = 30
 OTRAS_EMPRESAS = -3
 
 # Topes legales en UTM según cómo se compró. Una orden que supera 10 veces su tope tiene
@@ -133,10 +140,10 @@ def es_empresa(rut, nombre):
 
 
 def parece_persona(nombre):
-    """Parte con un nombre o apellido, al menos la mitad lo son y nada dice que sea una empresa."""
+    """Al menos la mitad de sus palabras son nombres o apellidos y nada dice que sea una empresa."""
     nombre = plano(nombre)
     palabras = [p for p in re.findall(r"[a-z]+", nombre) if p not in UNIONES]
-    return (bool(palabras) and palabras[0] in NOMBRES and not TIPO_LEGAL.search(nombre)
+    return (bool(palabras) and not TIPO_LEGAL.search(nombre) and not INSTITUCION.match(nombre) and not GIRO.match(nombre)
             and sum(p in NOMBRES for p in palabras) * 2 >= len(palabras))
 
 
@@ -221,7 +228,8 @@ def moneda_equivocada(f):
 
 def leer_mes(ruta_oc, ruta_lic, erroneas):
     """Reduce un mes a una tupla por orden y una por licitación, con los nombres aún en texto.
-    Entrega también el nombre de cada código de organismo: hasta 2014 las licitaciones usan otros."""
+    Entrega también el nombre de cada código de organismo (hasta 2014 las licitaciones usan otros),
+    una tupla por postulante de cada licitación y las razones sociales que traen las licitaciones."""
     ordenes, mayor, fuera, codigos = {}, {}, {"chilecompra": {}, "tope": {}, "moneda": {}}, {}
     for f in leer(ruta_oc):
         cod, linea = f["Codigo"], numero(f["totalLineaNeto"])
@@ -248,18 +256,31 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
         )
 
     # Solo cuenta oferentes: los montos adjudicados del archivo traen valores imposibles.
-    fichas, rubros = {}, defaultdict(dict)
+    fichas, rubros, ofertas, razones = {}, defaultdict(dict), defaultdict(dict), {}
     for f in leer(ruta_lic, 0.01, FORMATO_LIC):
         if plano(f["Tipo de Adquisicion"]).startswith("licitacion publica"):
             cod = f["CodigoExterno"]
             fichas.setdefault(cod, f)
             rubros[cod][f["Codigoitem"]] = (plano(titulo(f["Rubro1"])), plano(titulo(f["Rubro2"])))
+            # Quién postuló y si ganó al menos una línea. A las personas naturales no se las distingue.
+            prov, razon = f["CodigoProveedor"], f["RazonSocialProveedor"]
+            if es_empresa(f["RutProveedor"], razon):
+                if prov not in razones:
+                    razones[prov] = "" if no_publicable(razon) else titulo(razon)
+                quien = (prov, True)
+            else:
+                quien = (prov, False)
+            ofertas[cod][quien] = ofertas[cod].get(quien, False) or f["Oferta seleccionada"] == "Seleccionada"
     lics = [
         (f["CodigoOrganismo"], plano(organismo(f["NombreOrganismo"])), region(f["RegionUnidad"]),
          *Counter(rubros[cod].values()).most_common(1)[0][0], int(f["NumeroOferentes"]))
         for cod, f in fichas.items() if f["Estado"] == "Adjudicada"
     ]
-    return list(ordenes.values()), lics, fuera, codigos
+    postulaciones = [
+        (fichas[cod]["CodigoOrganismo"], plano(organismo(fichas[cod]["NombreOrganismo"])), prov if empresa else None, gano)
+        for cod, suyas in ofertas.items() if fichas[cod]["Estado"] == "Adjudicada" for (prov, empresa), gano in suyas.items()
+    ]
+    return list(ordenes.values()), lics, fuera, codigos, postulaciones, razones
 
 
 def leer_erroneas(ruta):
@@ -341,7 +362,38 @@ def main(carpeta, destino):
                 "n2": {f[5]: n2.valores[f[5]] for f in filas}, "n3": {f[6]: n3.valores[f[6]] for f in filas}, "filas": filas and proyectar(filas, *cats),
             })
 
+    def guardar_postulantes():
+        licitaciones = Counter()
+        for (org, *_), cantidad in lics_anio.items():
+            licitaciones[org] += cantidad
+        filas = sorted([org, -1 if prov is None else provs(prov, razones[prov]), *v] for (org, prov), v in postula.items())
+
+        listados = {}  # las que alguna ficha nombra y enlaza
+
+        def ficha(nombre, suyas, cuantas):
+            """`suyas`: [empresa (-1: personas naturales), postuló, ganó]"""
+            empresas = [f for f in suyas if f[0] >= 0]
+            # Las que más postulan y las que más ganan.
+            listadas = sorted({tuple(f) for i in (1, 2) for f in sorted(empresas, key=lambda f: (-f[i], -f[3 - i], f[0]))[:TOP_POSTULANTES]},
+                              key=lambda f: (-f[1], -f[2], f[0]))
+            nombres = {f[0]: provs.valores[f[0]] for f in listadas}
+            listados.update(nombres)
+            guardar(f"{anio}/postula/{nombre}.json", {
+                "licitaciones": cuantas, "empresas": len(empresas), "postulaciones": sum(f[1] for f in suyas),
+                "personas": next((f[1:] for f in suyas if f[0] < 0), [0, 0]),
+                "nombres": nombres, "filas": listadas,
+            })
+
+        ficha("global", proyectar(filas, 1), sum(licitaciones.values()))
+        for org, suyas in agrupar(filas, lambda f: f[0]).items():
+            if org >= 0:
+                ficha(f"org/{org}", [f[1:] for f in suyas], licitaciones[org])
+        for g, suyas in agrupar((f for f in filas if f[1] >= 0), lambda f: f[1] % GRUPOS).items():
+            guardar(f"{anio}/postula/emp/{g}.json", sorted([f[1], f[0], *f[2:]] for f in suyas))
+        return listados
+
     fichas, top, top_org, top_emp, lics_anio, nombre_cod = [], [], defaultdict(list), defaultdict(list), Counter(), {}
+    razones, postula = {}, defaultdict(lambda: [0, 0])  # (organismo, código de proveedor o None): [postuló, ganó]
     # Suma del año por [organismo, región, modo, empresa, rubro, n2, n3].
     anual = defaultdict(lambda: [0, 0])
     # Series [mes del 0 al 11, región, modo, rubro, n2, organismo, empresa, monto, cantidad]; -2: no se distingue.
@@ -349,7 +401,7 @@ def main(carpeta, destino):
     with ProcessPoolExecutor(max_workers=3) as grupo:
         tareas = [grupo.submit(leer_mes, carpeta / "oc" / f"{m}.zip", carpeta / "lic" / f"{m}.zip", erroneas) for m in meses]
         for tarea, mes in enumerate(meses):
-            crudas, lics, fuera, codigos = tareas[tarea].result()
+            crudas, lics, fuera, codigos, postulaciones, nuevas_razones = tareas[tarea].result()
             tareas[tarea] = None
             im = int(mes[5:]) - 1
             todas = []
@@ -378,6 +430,11 @@ def main(carpeta, destino):
                 for c, o, r, a, b, of in lics
             )
             lics_anio += conteo
+            razones |= {k: v for k, v in nuevas_razones.items() if v or k not in razones}
+            for c, o, prov, gano in postulaciones:
+                p = postula[orgs.pos.get(nombre_cod.get(c, o), -1), prov]
+                p[0] += 1
+                p[1] += gano
             guardar(f"{mes}/licitaciones.json", [[*k, v] for k, v in sorted(conteo.items())])
             por_rubro = agrupar(base, lambda f: f[4])
             guardar_rubros(f"{mes}/rubro", por_rubro, 0, 1, 2, 3, 5, 6)
@@ -404,6 +461,13 @@ def main(carpeta, destino):
             print(f"{mes}: {len(todas)} órdenes, ${sum(o[10] for o in todas) / 1e9:,.1f} mil millones, {len(lics)} licitaciones adjudicadas,"
                   f" fuera: " + ", ".join(f"{k} {len(v)} (${sum(v.values()) / 1e9:,.1f} mil MM)" for k, v in fuera.items()), flush=True)
 
+    # Una empresa sin nombre utilizable en sus órdenes puede traerlo en las licitaciones.
+    for clave, razon in razones.items():
+        i = provs.pos.get(clave)
+        if razon and i is not None and provs.valores[i] == "":
+            provs.valores[i] = razon
+    postulantes = guardar_postulantes()
+
     total = [[*k, *v] for k, v in sorted(anual.items())]
     ventas = Counter()
     for f in total:
@@ -427,7 +491,8 @@ def main(carpeta, destino):
     for tipo in ("rubro", "org", "emp"):
         for k, filas in serie[tipo].items():
             guardar(f"{anio}/serie/{tipo}/{k}.json", filas)
-    guardar(f"{anio}/empresas.json", {k: provs.valores[k] for k in sorted(ventas)})
+    # También las que solo postularon: su página se abre desde las fichas.
+    guardar(f"{anio}/empresas.json", {k: provs.valores[k] for k in sorted({*ventas, *postulantes})})
     guardar(f"{anio}/productos.json", {i: v for i, v in enumerate(prods.valores) if v is not None})
 
     # Series por año, con la misma forma que las del mes pero el año en la primera columna.

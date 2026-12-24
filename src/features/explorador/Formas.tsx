@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { porcentaje, type FilaSerie, type Indice } from "./datos";
+import { irSiSePidio, porcentaje, type FilaSerie, type Indice } from "./datos";
 import { FORMAS_EXPLICADAS, Termino } from "./Glosario";
 import s from "./inicio.module.css";
 
@@ -7,8 +7,8 @@ const LICITACION = 0;
 const TRATO_DIRECTO = 1;
 const SIN_INFORMACION = 5;
 /** De abajo hacia arriba. Los colores se distinguen también con daltonismo en este orden. */
-const CAPAS = [LICITACION, 2, 3, TRATO_DIRECTO, 4];
-const COLORES: Record<number, string> = {
+export const CAPAS = [LICITACION, 2, 3, TRATO_DIRECTO, 4];
+export const COLORES: Record<number, string> = {
   0: "var(--azul)", 2: "var(--forma-agil)", 3: "var(--forma-convenio)", 1: "var(--forma-trato)", 4: "var(--forma-otras)",
 };
 /** Una capa lleva su nombre encima solo si en algún año es así de gruesa. */
@@ -57,7 +57,7 @@ export function Formas({ indice, filas, anio }: { indice: Indice; filas: FilaSer
   };
 
   return (
-    <section className={s.bloque}>
+    <section className={s.bloque} id="formas" ref={irSiSePidio}>
       <h2>De cada $100 que compra el Estado, ${Math.round(actual.parte[LICITACION] * 100)} pasan por licitación pública</h2>
       <p className={s.texto}>
         El trato directo, que no pasa por licitación, es el {porcentaje(actual.parte[TRATO_DIRECTO], 1)} del dinero en {anio}.

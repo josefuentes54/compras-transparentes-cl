@@ -1,4 +1,4 @@
-import { DIMENSIONES, type Filtros } from "./datos";
+import { DIMENSIONES, type Dimension, type Filtros } from "./datos";
 
 export function leerFiltros(params: { get(k: string): string | null }): Filtros {
   const f: Filtros = {};
@@ -16,6 +16,15 @@ export function enlace(f: Filtros, periodo: string | null): string {
   if (periodo) q.set(periodo.length === 4 ? "anio" : "mes", periodo);
   for (const d of DIMENSIONES) if (f[d] !== undefined) q.set(d, String(f[d]));
   return q.size ? `/?${q}` : "/";
+}
+
+/** Dirección de la ficha de un organismo. */
+export const enlaceFicha = (org: number, anio?: number) => `/?ficha=${org}${anio ? `&anio=${anio}` : ""}`;
+
+/** Lo que se abre al elegir en el buscador: un organismo tiene ficha; lo demás se ve en el explorador. */
+export function abrir(d: Dimension, id: number) {
+  window.history.pushState(null, "", d === "org" ? enlaceFicha(id) : enlace({ [d]: id }, null));
+  window.scrollTo(0, 0);
 }
 
 export const aplicar = (f: Filtros, periodo: string | null) => window.history.pushState(null, "", enlace(f, periodo));

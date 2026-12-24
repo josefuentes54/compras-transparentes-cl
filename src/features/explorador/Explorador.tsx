@@ -7,11 +7,12 @@ import { Barras } from "./Barras";
 import { Buscador } from "./Buscador";
 import { Controles } from "./Controles";
 import { Evolucion } from "./Evolucion";
-import { aplicar, leerFiltros } from "./filtros";
+import { aplicar, enlaceFicha, leerFiltros } from "./filtros";
+import { Cabecera, Pie } from "./Marco";
 import { Mosaico, type Item } from "./Mosaico";
-import { Pie } from "./Pie";
+import { LicitacionesDeEmpresa } from "./Postulantes";
 import {
-  competencia, DIMENSIONES, entero, filtrarOrdenes, leerPeriodo, nombreMes, nombrePeriodo, pesos, porcentaje, resumir, useDatos,
+  anioVigente, competencia, DIMENSIONES, entero, filtrarOrdenes, irSiSePidio, leerPeriodo, nombreMes, nombrePeriodo, pesos, porcentaje, resumir, SIN_NOMBRE, useDatos,
   type DetalleAnual, type DetalleRubro, type Dimension, type FilaCubo, type FilaLicitacion, type Filtros, type Indice,
   type Orden, type Periodo, type Suma,
 } from "./datos";
@@ -33,11 +34,6 @@ function rutaAnual(p: Periodo, f: Filtros, grupos: number): string | null {
   return f.org !== undefined ? `${p.anio}/org/${f.org}.json` : null;
 }
 
-/** Lleva a la sección que pide la dirección (#vende) cuando ya tiene datos. */
-const irSiSePidio = (e: HTMLElement | null) => {
-  if (e && window.location.hash === `#${e.id}`) e.scrollIntoView();
-};
-
 const ordenar = (g: Map<number, Suma>, nombre: (id: number) => string): Item[] =>
   [...g].map(([id, v]) => ({ id, nombre: nombre(id), ...v })).sort((a, b) => b.monto - a.monto);
 
@@ -45,7 +41,7 @@ export function Explorador() {
   const params = useSearchParams();
   const filtros = useMemo(() => leerFiltros(params), [params]);
   const indice = useDatos<Indice>("catalogo.json");
-  const pedido = params.get("anio") ?? params.get("mes");
+  const pedido = params.get("anio") ?? params.get("mes") ?? (indice.dato && String(anioVigente(indice.dato.meses)));
   const periodo = useMemo(() => (indice.dato ? leerPeriodo(indice.dato.meses, pedido) : null), [indice.dato, pedido]);
   const grupos = indice.dato?.grupos ?? 1;
   const conRubro = filtros.rubro !== undefined;
@@ -55,7 +51,7 @@ export function Explorador() {
   const rubro = useDatos<DetalleRubro>(periodo && conRubro ? `${periodo.clave}/rubro/${filtros.rubro}.json` : null, RUBRO_VACIO);
   const empresas = useDatos<Record<string, string>>(periodo && `${periodo.anio}/empresas.json`);
   // La empresa elegida puede no tener ventas ese año: su nombre se busca aparte.
-  const faltaNombre = filtros.emp !== undefined && empresas.dato && empresas.dato[filtros.emp] === undefined;
+  const faltaNombre = filtros.emp !== undefined && empresas.dato && !empresas.dato[filtros.emp];
   const nombres = useDatos<Record<string, string>>(faltaNombre ? `nombres/${filtros.emp! % grupos}.json` : null, {});
 
   const filas = conRubro ? rubro.dato?.filas : rutaPropia ? propio.dato?.filas : cubo.dato;
@@ -92,7 +88,7 @@ export function Explorador() {
     if (d === "n2") return (rubro.dato ?? vista?.detalle)?.n2[id] ?? "Subrubro";
     if (id < 0) return "Personas naturales y otros";
     // Vacío: el archivo trae el nombre de una persona en vez del de la empresa.
-    return (empresas.dato?.[id] ?? nombres.dato?.[id] ?? (nombres.dato ? "" : "…")) || "Empresa sin nombre en el archivo oficial";
+    return empresas.dato?.[id] || nombres.dato?.[id] || (empresas.dato && !(faltaNombre && !nombres.dato) ? SIN_NOMBRE : "…");
   };
   const ir = (f: Filtros) => aplicar(f, pedido);
   const elegir = (d: Dimension, id: number) => {
@@ -125,10 +121,9 @@ export function Explorador() {
 
   return (
     <div className={s.raiz}>
-      <header className={s.cabecera}>
-        <Link href="/" className={s.marca}>Compras Transparentes</Link>
+      <Cabecera activa="compras">
         <Buscador indice={i} empresas={empresas.dato} alElegir={elegir} />
-      </header>
+      </Cabecera>
 
       <main className={s.contenido} aria-busy={!actual}>
         <section className={s.portada}>
@@ -158,6 +153,9 @@ export function Explorador() {
             {chips.length > 1 && (
               <button type="button" className={s.limpiar} onClick={() => ir({ modo: filtros.modo })}>Quitar todos</button>
             )}
+            {filtros.org !== undefined && (
+              <Link href={enlaceFicha(filtros.org, Number(periodo.anio))} className={s.aFicha}>Ver su ficha</Link>
+            )}
             {!chips.length && <span className={s.pista}>Toca cualquier dato para filtrar toda la página.</span>}
           </div>
         </section>
@@ -172,7 +170,7 @@ export function Explorador() {
         )}
       </main>
 
-      <Pie periodo={periodo} />
+      <Pie indice={i} />
     </div>
   );
 }
@@ -261,6 +259,9 @@ function Paneles({ indice, periodo, filtros, resumen, detalle, nombreDe, elegir,
       )}
       {filtros.emp === undefined && (filtros.modo ?? LICITACION_PUBLICA) === LICITACION_PUBLICA && (
         <Competencia indice={indice} periodo={periodo} filtros={filtros} />
+      )}
+      {filtros.emp !== undefined && (
+        <LicitacionesDeEmpresa key={`${periodo.anio}-${filtros.emp}`} indice={indice} anio={periodo.anio} empresa={filtros.emp} />
       )}
       <Compras indice={indice} periodo={periodo} filtros={filtros} resumen={resumen} nombreDe={nombreDe} />
     </div>

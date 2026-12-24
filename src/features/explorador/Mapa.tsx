@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CONTORNOS, MAPA_ALTO, MAPA_ANCHO } from "./contornos";
-import { pesos, porcentaje, type FilaSerie, type Indice } from "./datos";
+import { irSiSePidio, pesos, porcentaje, type FilaSerie, type Indice } from "./datos";
 import { enlace } from "./filtros";
 import s from "./inicio.module.css";
 
@@ -28,7 +28,7 @@ export function Mapa({ indice, filas, anio }: { indice: Indice; filas: FilaSerie
   const sinRegion = total - regiones.reduce((a, d) => a + d.monto, 0);
 
   return (
-    <section className={s.bloque}>
+    <section className={s.bloque} id="mapa" ref={irSiSePidio}>
       <h2>{porcentaje(datos[METROPOLITANA].monto, total)} se compra desde la Región Metropolitana</h2>
       <p className={s.texto}>
         Es la región de la oficina que compra, no siempre la que recibe: muchos servicios nacionales compran desde Santiago para todo el país.
