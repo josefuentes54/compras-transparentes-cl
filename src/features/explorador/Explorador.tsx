@@ -7,7 +7,9 @@ import { Barras } from "./Barras";
 import { Buscador } from "./Buscador";
 import { Controles } from "./Controles";
 import { Evolucion } from "./Evolucion";
+import { aplicar, leerFiltros } from "./filtros";
 import { Mosaico, type Item } from "./Mosaico";
+import { Pie } from "./Pie";
 import {
   competencia, DIMENSIONES, entero, filtrarOrdenes, leerPeriodo, nombreMes, nombrePeriodo, pesos, porcentaje, resumir, useDatos,
   type DetalleAnual, type DetalleRubro, type Dimension, type FilaCubo, type FilaLicitacion, type Filtros, type Indice,
@@ -24,29 +26,17 @@ const ANUAL_VACIO: DetalleAnual = { filas: [], mayores: [] };
 const SIN_ORDENES: Orden[] = [];
 const URL_ORDEN = "https://www.mercadopublico.cl/PurchaseOrder/Modules/PO/DetailsPurchaseOrder.aspx?codigoOC=";
 
-function leerFiltros(params: { get(k: string): string | null }): Filtros {
-  const f: Filtros = {};
-  for (const d of DIMENSIONES) {
-    const v = params.get(d);
-    if (v && /^\d+$/.test(v)) f[d] = Number(v);
-  }
-  if (f.rubro === undefined) delete f.n2;
-  return f;
-}
-
-function aplicar(f: Filtros, periodo: string | null) {
-  const q = new URLSearchParams();
-  if (periodo) q.set(periodo.length === 4 ? "anio" : "mes", periodo);
-  for (const d of DIMENSIONES) if (f[d] !== undefined) q.set(d, String(f[d]));
-  window.history.pushState(null, "", q.size ? `?${q}` : window.location.pathname);
-}
-
 /** Archivo del año de un organismo o empresa: el del año completo junta a las empresas chicas. */
 function rutaAnual(p: Periodo, f: Filtros, grupos: number): string | null {
   if (p.mes) return null;
   if (f.emp !== undefined) return `${p.anio}/emp/${f.emp % grupos}.json`;
   return f.org !== undefined ? `${p.anio}/org/${f.org}.json` : null;
 }
+
+/** Lleva a la sección que pide la dirección (#vende) cuando ya tiene datos. */
+const irSiSePidio = (e: HTMLElement | null) => {
+  if (e && window.location.hash === `#${e.id}`) e.scrollIntoView();
+};
 
 const ordenar = (g: Map<number, Suma>, nombre: (id: number) => string): Item[] =>
   [...g].map(([id, v]) => ({ id, nombre: nombre(id), ...v })).sort((a, b) => b.monto - a.monto);
@@ -180,18 +170,7 @@ export function Explorador() {
         )}
       </main>
 
-      <footer className={s.pie}>
-        <p>
-          Fuente: <a href="https://datos-abiertos.chilecompra.cl/descargas">Datos Abiertos, Dirección ChileCompra</a>.
-          Los montos incluyen impuestos. En {nombrePeriodo(periodo.clave)} dejamos fuera de los totales{" "}
-          {entero(periodo.fuera.chilecompra + periodo.fuera.tope + periodo.fuera.moneda)} órdenes con montos erróneos (marcadas por ChileCompra:{" "}
-          {entero(periodo.fuera.chilecompra)}; sobre 10 veces el tope legal de su tipo de compra: {entero(periodo.fuera.tope)}; con pesos
-          registrados como UF o UTM: {entero(periodo.fuera.moneda)}).
-          Son pesos de cada año, sin ajustar por inflación.
-        </p>
-        <p>Cada orden se cuenta en el rubro de su línea de mayor monto. No mostramos nombres de personas naturales.</p>
-        <p>Sitio independiente, sin relación con ChileCompra ni el Estado.</p>
-      </footer>
+      <Pie periodo={periodo} />
     </div>
   );
 }
@@ -290,7 +269,7 @@ function Vendedores({ resumen, nombreDe, elegir }: Pick<PanelesProps, "resumen" 
   const resto = resumen.emp.get(OTRAS_EMPRESAS);
   const items = ordenar(resumen.emp, (id) => nombreDe("emp", id)).filter((i) => i.id !== OTRAS_EMPRESAS);
   return (
-    <section className={s.panel}>
+    <section className={s.panel} id="vende" ref={irSiSePidio}>
       <h2>¿Quién vende?</h2>
       {resto && (
         <p className={s.nota}>

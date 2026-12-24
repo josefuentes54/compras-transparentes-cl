@@ -105,7 +105,7 @@
 .grilla > * { min-width: 0; }
 .ancho { grid-column: 1 / -1; }
 .columna { display: grid; gap: 20px; }
-.panel { min-width: 0; padding: 24px; border-radius: 20px; background: var(--papel); }
+.panel { min-width: 0; scroll-margin-top: 84px; padding: 24px; border-radius: 20px; background: var(--papel); }
 .panel h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; margin-bottom: 16px; }
 .titulo { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
 .titulo h2 { margin: 0; }
