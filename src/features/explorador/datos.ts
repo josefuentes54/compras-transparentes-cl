@@ -7,7 +7,7 @@ export type Mes = {
   /** Último día con órdenes. */
   hasta: number;
   /** Órdenes excluidas por errores: marcadas por ChileCompra o sobre 10 veces su tope legal. */
-  fuera: { chilecompra: number; tope: number };
+  fuera: { chilecompra: number; tope: number; moneda: number };
 };
 
 export type Indice = {
@@ -211,6 +211,8 @@ export function leerPeriodo(meses: Mes[], pedido: string | null): Periodo {
     fuera: {
       chilecompra: incluidos.reduce((a, m) => a + m.fuera.chilecompra, 0),
       tope: incluidos.reduce((a, m) => a + m.fuera.tope, 0),
+      // Los meses procesados antes de esta regla no traen el dato.
+      moneda: incluidos.reduce((a, m) => a + (m.fuera.moneda ?? 0), 0),
     },
   };
 }

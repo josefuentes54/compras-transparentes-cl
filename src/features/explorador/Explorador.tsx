@@ -184,8 +184,9 @@ export function Explorador() {
         <p>
           Fuente: <a href="https://datos-abiertos.chilecompra.cl/descargas">Datos Abiertos, Dirección ChileCompra</a>.
           Los montos incluyen impuestos. En {nombrePeriodo(periodo.clave)} dejamos fuera de los totales{" "}
-          {entero(periodo.fuera.chilecompra + periodo.fuera.tope)} órdenes con montos erróneos (marcadas por ChileCompra:{" "}
-          {entero(periodo.fuera.chilecompra)}; sobre 10 veces el tope legal de su tipo de compra: {entero(periodo.fuera.tope)}).
+          {entero(periodo.fuera.chilecompra + periodo.fuera.tope + periodo.fuera.moneda)} órdenes con montos erróneos (marcadas por ChileCompra:{" "}
+          {entero(periodo.fuera.chilecompra)}; sobre 10 veces el tope legal de su tipo de compra: {entero(periodo.fuera.tope)}; con pesos
+          registrados como UF o UTM: {entero(periodo.fuera.moneda)}).
           Son pesos de cada año, sin ajustar por inflación.
         </p>
         <p>Cada orden se cuenta en el rubro de su línea de mayor monto. No mostramos nombres de personas naturales.</p>
