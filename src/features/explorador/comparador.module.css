@@ -1,0 +1,42 @@
+.elegir { display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px 28px; align-items: end; }
+.lado { --serie: var(--azul); display: flex; align-items: center; gap: 8px 16px; min-height: 64px; padding: 8px 0; border-bottom: 4px solid var(--serie); }
+.lado > a { flex: 1; min-width: 0; color: inherit; font: 700 20px/1.2 var(--f-titulo), system-ui, sans-serif; text-decoration: none; overflow-wrap: anywhere; }
+.lado > a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lado > div { max-width: none; margin: 0; }
+.cambiar { min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--azul) !important; font-weight: 600 !important; }
+.cambiar:hover { background: var(--fondo); }
+.anio { display: grid; gap: 4px; font-size: 15px; color: var(--tinta-2); }
+.anio select { min-height: 48px; padding: 0 14px; border: 1.5px solid var(--tinta); border-radius: 12px; background: var(--papel); color: var(--tinta); font-size: 17px; font-weight: 600; cursor: pointer; }
+
+.ejemplos { padding: 20px 0; }
+.ejemplos h2 { font-size: 22px; font-weight: 600; }
+.ejemplos ul { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.ejemplos a { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 20px; border-radius: 12px; background: var(--papel); color: var(--azul); font-weight: 600; text-decoration: none; }
+.ejemplos a:hover { background: var(--azul-4); }
+
+.par { display: grid; gap: 18px; }
+.par > div { --serie: var(--azul); }
+.par dt { margin-bottom: 6px; font-weight: 600; }
+.par small { margin-left: 10px; font-size: 15px; font-weight: 400; color: var(--tinta-2); }
+.par dd { display: flex; align-items: center; gap: 12px; margin: 0; padding-right: 165px; }
+.par dd span { flex: none; height: 30px; min-width: 3px; border-radius: 0 6px 6px 0; background: var(--serie); }
+.par strong { margin-right: -165px; font-size: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.par[data-compacto] { gap: 3px; }
+.par[data-compacto] dd { padding-right: 70px; }
+.par[data-compacto] dd span { height: 16px; border-radius: 0 4px 4px 0; }
+.par[data-compacto] strong { margin-right: -70px; font-size: 16px; }
+.sub { margin: 32px 0 14px; font-size: 18px; font-weight: 600; }
+.clave { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 18px; font-weight: 600; }
+.clave span { --serie: var(--azul); display: inline-flex; align-items: center; gap: 8px; }
+.clave span::before { content: ""; width: 16px; height: 16px; border-radius: 4px; background: var(--serie); }
+.filas { display: grid; gap: 20px; }
+.filas h3 { margin-bottom: 6px; font-size: 17px; font-weight: 500; }
+
+:is(.lado, .par > div, .clave span)[data-lado="1"] { --serie: #eda100; }
+
+@media (max-width: 800px) {
+  .elegir { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .anio { grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 12px; margin-top: 6px; }
+  .ejemplos { padding: 12px 8px; }
+  .par strong { font-size: 18px; }
+}

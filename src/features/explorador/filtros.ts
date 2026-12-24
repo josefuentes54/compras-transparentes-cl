@@ -21,6 +21,10 @@ export function enlace(f: Filtros, periodo: string | null): string {
 /** Dirección de la ficha de un organismo. */
 export const enlaceFicha = (org: number, anio?: number) => `/?ficha=${org}${anio ? `&anio=${anio}` : ""}`;
 
+/** Dirección de una comparación; puede faltar cualquiera de los dos. */
+export const enlaceComparar = (a?: number, b?: number, anio?: number) =>
+  `/?comparar=${a ?? ""},${b ?? ""}${anio ? `&anio=${anio}` : ""}`;
+
 /** Lo que se abre al elegir en el buscador: un organismo tiene ficha; lo demás se ve en el explorador. */
 export function abrir(d: Dimension, id: number) {
   window.history.pushState(null, "", d === "org" ? enlaceFicha(id) : enlace({ [d]: id }, null));
