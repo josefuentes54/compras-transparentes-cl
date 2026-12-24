@@ -4,7 +4,8 @@ import s from "./explorador.module.css";
 
 type Opcion = { dim: Dimension; id: number; nombre: string; tipo: string; clave: string };
 type Props = {
-  indice: Indice;
+  /** null mientras carga. */
+  indice: Indice | null;
   empresas: Record<string, string> | null;
   alElegir: (dim: Dimension, id: number) => void;
   /** Texto con que parte; si viene, el buscador se abre solo. */
@@ -19,6 +20,7 @@ export function Buscador({ indice, empresas, alElegir, inicial = "", alEnfocar }
   const idLista = useId();
 
   const opciones = useMemo(() => {
+    if (!indice) return [];
     const opcion = (dim: Dimension, tipo: string, nombre: string, id: number): Opcion =>
       ({ dim, id, nombre, tipo, clave: sinTildes(nombre) });
     const crear = (dim: Dimension, tipo: string, nombres: string[]) => nombres.map((nombre, id) => opcion(dim, tipo, nombre, id));
@@ -37,7 +39,13 @@ export function Buscador({ indice, empresas, alElegir, inicial = "", alEnfocar }
       ? []
       : opciones
           .filter((o) => palabras.every((p) => o.clave.includes(p)))
-          .sort((a, b) => Number(b.clave.startsWith(palabras[0])) - Number(a.clave.startsWith(palabras[0])))
+          // Las empresas al final: quien escribe una comuna suele buscar su municipalidad.
+          .sort((a, b) =>
+            Number(a.dim === "emp") - Number(b.dim === "emp") ||
+            Number(b.clave.startsWith(palabras[0])) - Number(a.clave.startsWith(palabras[0])) ||
+            (a.dim === "org" && b.dim === "org"
+              ? Number(b.clave.startsWith("municipalidad")) - Number(a.clave.startsWith("municipalidad")) || a.clave.localeCompare(b.clave)
+              : 0))
           .slice(0, 8);
   const visible = abierto && largo >= 2;
 
@@ -98,7 +106,7 @@ export function Buscador({ indice, empresas, alElegir, inicial = "", alEnfocar }
               <small>{o.tipo}</small>
             </li>
           ))}
-          {!resultados.length && <li className={s.sinResultados}>Nada con ese nombre. Prueba con menos palabras.</li>}
+          {!resultados.length && <li className={s.sinResultados}>{indice ? "Nada con ese nombre. Prueba con menos palabras." : "Cargando la lista…"}</li>}
         </ul>
       )}
     </div>

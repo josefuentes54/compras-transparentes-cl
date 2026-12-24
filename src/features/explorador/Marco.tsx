@@ -1,0 +1,73 @@
+import Link from "next/link";
+import { entero, leerPeriodo, type Indice } from "./datos";
+import s from "./marco.module.css";
+
+const SECCIONES = [
+  ["compras", "Compras"],
+  ["licitaciones", "Licitaciones"],
+  ["graficos", "Gráficos"],
+  ["ayuda", "Cómo leer los datos"],
+] as const;
+export type Seccion = (typeof SECCIONES)[number][0];
+
+const Enlaces = ({ activa }: { activa?: Seccion }) => (
+  <ul>
+    {SECCIONES.map(([clave, nombre]) => (
+      <li key={clave}><Link href={`/?ver=${clave}`} aria-current={clave === activa ? "page" : undefined}>{nombre}</Link></li>
+    ))}
+  </ul>
+);
+
+/** Barra de arriba, igual en todas las páginas. `children`: el buscador, donde haga falta. */
+export function Cabecera({ activa, children }: { activa?: Seccion; children?: React.ReactNode }) {
+  return (
+    <header className={s.cabecera} data-buscador={children ? true : undefined}>
+      <Link href="/" className={s.marca}>Compras Transparentes</Link>
+      <nav className={s.barra} aria-label="Secciones"><Enlaces activa={activa} /></nav>
+      <button type="button" className={s.menu} popoverTarget="menu">Menú</button>
+      <nav popover="auto" id="menu" className={s.desplegado} aria-label="Secciones"
+        onClick={(e) => (e.target as HTMLElement).closest("a") && e.currentTarget.hidePopover()}>
+        <Enlaces activa={activa} />
+      </nav>
+      {children}
+    </header>
+  );
+}
+
+export function Pie({ indice }: { indice: Indice | null }) {
+  const hasta = indice && leerPeriodo(indice.meses, indice.meses[indice.meses.length - 1].periodo.slice(0, 4)).hasta;
+  return (
+    <footer className={s.pie}>
+      <div className={s.pieCuerpo}>
+        <div>
+          <p className={s.pieMarca}>Compras Transparentes</p>
+          <p>Las compras del Estado de Chile, a la vista de todos.</p>
+        </div>
+        <nav aria-label="Pie de página"><Enlaces /></nav>
+        <div className={s.pieDatos}>
+          <p>Datos oficiales de <a href="https://datos-abiertos.chilecompra.cl/descargas">ChileCompra</a></p>
+          {hasta && <p>Actualizados al {hasta}</p>}
+        </div>
+      </div>
+      <p className={s.pieFinal}>Sitio independiente, sin relación con ChileCompra ni con el Estado. No mostramos nombres de personas naturales.</p>
+    </footer>
+  );
+}
+
+/** Órdenes que no se suman, de todos los años. */
+export function excluidas(indice: Indice): string {
+  const suma = (k: "chilecompra" | "tope" | "moneda") => entero(indice.meses.reduce((a, m) => a + (m.fuera[k] ?? 0), 0));
+  return `${suma("chilecompra")} que ChileCompra marcó como erróneas, ${suma("tope")} que superan 10 veces el tope legal de su tipo de compra y ${suma("moneda")} con pesos registrados como si fueran UF o UTM`;
+}
+
+export function Aviso({ error }: { error: boolean }) {
+  return error ? (
+    <div className={s.aviso} role="alert">
+      <h1>No pudimos cargar los datos</h1>
+      <p>Revisa tu conexión y vuelve a intentarlo.</p>
+      <button type="button" onClick={() => window.location.reload()}>Reintentar</button>
+    </div>
+  ) : (
+    <div className={s.aviso} role="status">Cargando las compras del Estado…</div>
+  );
+}

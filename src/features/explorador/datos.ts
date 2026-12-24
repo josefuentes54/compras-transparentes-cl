@@ -103,6 +103,35 @@ export function useDatos<T>(ruta: string | null, vacio?: T): { dato: T | null; e
   return { dato, error: dato === null };
 }
 
+/** Igual que `useDatos`, para varios archivos a la vez; los que no existen llegan como null. */
+export function useVarios<T>(rutas: string[]): { dato: (T | null)[] | null; error: boolean } {
+  const clave = rutas.join("|");
+  const [estado, setEstado] = useState<{ clave: string; dato: (T | null)[] | null } | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    Promise.all(clave ? clave.split("|").map((r) => pedir<T>(r)) : []).then(
+      (dato) => vigente && setEstado({ clave, dato }),
+      () => vigente && setEstado({ clave, dato: null })
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [clave]);
+  if (estado?.clave !== clave) return { dato: null, error: false };
+  return { dato: estado.dato, error: !estado.dato };
+}
+
+/** Con menos meses que esto, el año en curso todavía no dice mucho: se parte por el anterior. */
+const MESES_MINIMOS = 3;
+
+/** El año que se muestra si la dirección no pide otro. */
+export function anioVigente(meses: Mes[]): number {
+  const [anio, mes] = meses[meses.length - 1].periodo.split("-").map(Number);
+  return mes >= MESES_MINIMOS ? anio : anio - 1;
+}
+
+export const SIN_NOMBRE = "Empresa cuyo nombre no mostramos";
+
 export type Suma = { monto: number; ordenes: number };
 type Grupo = Map<number, Suma>;
 export type Resumen = {
@@ -174,6 +203,18 @@ export function filtrarOrdenes(ordenes: Orden[], f: Filtros): Orden[] {
 
 /** [organismo, región, rubro, n2, oferentes, cantidad] */
 export type FilaLicitacion = [number, number, number, number, number, number];
+
+/** Quiénes postularon a las licitaciones adjudicadas de un año. Ganar es quedarse con al menos una línea. */
+export type Postulantes = {
+  licitaciones: number;
+  empresas: number;
+  postulaciones: number;
+  /** Personas naturales, juntas: [postularon, ganaron] */
+  personas: [number, number];
+  nombres: Record<string, string>;
+  /** Las que más postulan y las que más ganan: [empresa, postuló, ganó] */
+  filas: [number, number, number][];
+};
 
 /** [mes (del 0 al 11) o año, región, modo, rubro, n2, organismo, empresa, monto, cantidad]; -2: el archivo no lo distingue. */
 export type FilaSerie = number[];
@@ -264,3 +305,8 @@ export function nombrePeriodo(p: string): string {
 }
 
 export const nombreMes = (p: string) => nombrePeriodo(p).split(" ")[0];
+
+/** Lleva a la sección que pide la dirección (#vende) cuando ya tiene datos. */
+export const irSiSePidio = (e: HTMLElement | null) => {
+  if (e && window.location.hash === `#${e.id}`) e.scrollIntoView();
+};

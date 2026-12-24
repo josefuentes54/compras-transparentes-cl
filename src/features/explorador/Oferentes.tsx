@@ -19,7 +19,7 @@ function diezTipicas(filas: FilaLicitacion[]) {
   return { diez, total, solas: cuenta.get(1) ?? 0 };
 }
 
-const Persona = () => (
+export const Persona = () => (
   <svg viewBox="0 0 20 24" aria-hidden><circle cx="10" cy="6" r="5" /><path d="M1 24c0-7 3.5-11 9-11s9 4 9 11z" /></svg>
 );
 
