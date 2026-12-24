@@ -140,10 +140,16 @@ def parece_persona(nombre):
             and sum(p in NOMBRES for p in palabras) * 2 >= len(palabras))
 
 
+def no_publicable(nombre):
+    """La misma regla para los nombres nuevos y para los ya guardados."""
+    p = plano(nombre)
+    return bool(parece_persona(nombre) or CON_CONTACTO.search(p) or NOMBRE_DE_PERSONAS.search(p))
+
+
 def nombre_empresa(f):
     """Casi una de cada diez empresas trae como razón social el nombre de pila de una persona:
     ahí se usa el nombre de fantasía y, si tampoco sirve, queda sin nombre."""
-    if not parece_persona(f["NombreProveedor"]):
+    if not no_publicable(f["NombreProveedor"]):
         return titulo(f["NombreProveedor"])
     fantasia = plano(f["Sucursal"])
     con_nombres = any(p in NOMBRES for p in re.findall(r"[a-z]+", fantasia))
@@ -448,7 +454,7 @@ def main(carpeta, destino):
 
     for g in range(GRUPOS):
         # Los guardados pasan por la regla de hoy, y uno vacío nunca tapa a uno que sirve.
-        viejos = {k: v for k, v in (leer_json(previo / "nombres" / f"{g}.json") or {}).items() if v and not parece_persona(v)}
+        viejos = {k: v for k, v in (leer_json(previo / "nombres" / f"{g}.json") or {}).items() if v and not no_publicable(v)}
         propios = {str(k): provs.valores[k] for k in ventas if k % GRUPOS == g}
         unidos = {**propios, **viejos, **({k: v for k, v in propios.items() if v} if reciente else {})}
         # Solo quedan los que tienen ventas en algún año ya con las reglas de hoy: si un proveedor

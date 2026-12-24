@@ -194,8 +194,10 @@ class PorAno(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.procesar(d, 2026, {"2026-01": [orden("A", 1, 7, 10)]})
             guardado = Path(d, "c/previo/nombres/0.json")
-            for anio, mes in ((2015, "2015-03"), (2026, "2026-01")):
-                guardado.write_text('{"0": "Marco Antonio"}', encoding="utf-8")
+            casos = [(a, m, n) for a, m in ((2015, "2015-03"), (2026, "2026-01"))
+                     for n in ("Marco Antonio", "ventas@empresa.cl SpA", "9 1234 5678 Ltda", "Sucesion Apellidoraro")]
+            for anio, mes, nombre in casos:
+                guardado.write_text(json.dumps({"0": nombre}), encoding="utf-8")
                 sin_nombre = (*orden("D", 1, 7, 10)[:10], "", 10)
                 leer = self.procesar(d, anio, {mes: [sin_nombre]})
                 self.assertEqual(leer("nombres/0.json"), {"0": ""})
