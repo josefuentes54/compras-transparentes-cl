@@ -190,6 +190,19 @@ class PorAno(unittest.TestCase):
             self.assertEqual(leer("2015/empresas.json"), {})
 
 
+    def test_no_conserva_un_nombre_de_pila_ya_guardado(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.procesar(d, 2026, {"2026-01": [orden("A", 1, 7, 10)]})
+            guardado = Path(d, "c/previo/nombres/0.json")
+            casos = [(a, m, n) for a, m in ((2015, "2015-03"), (2026, "2026-01"))
+                     for n in ("Marco Antonio", "ventas@empresa.cl SpA", "9 1234 5678 Ltda", "Sucesion Apellidoraro")]
+            for anio, mes, nombre in casos:
+                guardado.write_text(json.dumps({"0": nombre}), encoding="utf-8")
+                sin_nombre = (*orden("D", 1, 7, 10)[:10], "", 10)
+                leer = self.procesar(d, anio, {mes: [sin_nombre]})
+                self.assertEqual(leer("nombres/0.json"), {"0": ""})
+
+
 class Ranking(unittest.TestCase):
     def test_guarda_las_mayores_de_cada_forma(self):
         ordenes = [[str(i), 1, 0, 0, i % 2 * 2, 0, 0, 0, 0, 0, 100 - i] for i in range(10)]
@@ -227,6 +240,20 @@ class Privacidad(unittest.TestCase):
         self.assertFalse(prep.es_empresa(f"76.123.456-{dv(76123457)}", "Dígito malo"))
         self.assertFalse(prep.es_empresa(f"76.123.456-{dv(76123456)}", "Sucesión Pérez"))
         self.assertFalse(prep.es_empresa("", ""))
+
+    def test_nombre_de_pila_en_vez_de_razon_social(self):
+        def nombre(razon, sucursal=""):
+            return prep.nombre_empresa({"NombreProveedor": razon, "Sucursal": sucursal})
+
+        self.assertEqual(nombre("MARCO ANTONIO", "Fantasía Chile"), "Fantasía Chile")
+        self.assertEqual(nombre("Marco Antonio", "Casa Matriz"), "")
+        self.assertEqual(nombre("Marco Antonio", "Marco Pérez"), "")
+        for dudoso in ("76123456k", "76.123.456-0 SpA", "9 1234 5678 Ltda", "ventas@empresa.cl SpA", "Temuco", "Apellidoraro Otroraro"):
+            self.assertEqual(nombre("Marco Antonio", dudoso), "", dudoso)
+        self.assertEqual(nombre("Marco", "Servicios Pérez SpA"), "Servicios Pérez SpA")
+        self.assertEqual(nombre("Marco Antonio Apellidoraro", ""), "")
+        self.assertEqual(nombre("Pérez y Soto Ltda.", "Casa Matriz"), "Pérez y Soto Ltda.")
+        self.assertEqual(nombre("Laboratorio Vicente", "Casa Matriz"), "Laboratorio Vicente")
 
 
 if __name__ == "__main__":
