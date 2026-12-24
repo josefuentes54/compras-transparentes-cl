@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { Explorador } from "@/features/explorador/Explorador";
+import { Pagina } from "@/features/explorador/Pagina";
 
 export default function Page() {
   return (
     <Suspense>
-      <Explorador />
+      <Pagina />
     </Suspense>
   );
 }

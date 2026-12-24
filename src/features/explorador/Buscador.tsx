@@ -3,11 +3,18 @@ import { sinTildes, type Dimension, type Indice } from "./datos";
 import s from "./explorador.module.css";
 
 type Opcion = { dim: Dimension; id: number; nombre: string; tipo: string; clave: string };
-type Props = { indice: Indice; empresas: Record<string, string> | null; alElegir: (dim: Dimension, id: number) => void };
+type Props = {
+  indice: Indice;
+  empresas: Record<string, string> | null;
+  alElegir: (dim: Dimension, id: number) => void;
+  /** Texto con que parte; si viene, el buscador se abre solo. */
+  inicial?: string;
+  alEnfocar?: () => void;
+};
 
-export function Buscador({ indice, empresas, alElegir }: Props) {
-  const [q, setQ] = useState("");
-  const [abierto, setAbierto] = useState(false);
+export function Buscador({ indice, empresas, alElegir, inicial = "", alEnfocar }: Props) {
+  const [q, setQ] = useState(inicial);
+  const [abierto, setAbierto] = useState(inicial !== "");
   const [activo, setActivo] = useState(0);
   const idLista = useId();
 
@@ -57,7 +64,12 @@ export function Buscador({ indice, empresas, alElegir }: Props) {
           setActivo(0);
           setAbierto(true);
         }}
-        onFocus={() => setAbierto(true)}
+        autoFocus={inicial !== ""}
+        onFocus={(e) => {
+          e.target.setSelectionRange(q.length, q.length);
+          setAbierto(true);
+          alEnfocar?.();
+        }}
         onBlur={() => setAbierto(false)}
         onKeyDown={(e) => {
           if (e.key === "Escape") setAbierto(false);
