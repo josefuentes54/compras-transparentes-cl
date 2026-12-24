@@ -4,7 +4,7 @@ Explorador de las compras públicas del Estado de Chile, hecho con los [datos ab
 
 ## Qué se puede ver
 
-- Cuánto compra el Estado cada mes y cómo cambia durante el año.
+- Cuánto compra el Estado cada mes y cada año, en pesos de cada año (sin ajustar por inflación).
 - En qué gasta: todos los rubros oficiales, con sus subrubros y categorías.
 - Dónde, cómo (licitación, trato directo, Compra Ágil, convenio marco), quién compra y quién vende.
 - Cuántos oferentes compiten en las licitaciones públicas.
@@ -31,10 +31,10 @@ cd compras-transparentes-cl
 npm install
 ```
 
-Los datos no vienen en el repositorio. Para bajar todos los meses desde enero de 2026 (unos 100 MB cada uno):
+Los datos no vienen en el repositorio. Se preparan por año, desde 2007. Para bajar los meses de 2026 (unos 100 MB cada uno):
 
 ```bash
-python scripts/actualizar_datos.py descargar datos
+python scripts/actualizar_datos.py descargar datos 2026
 ```
 
 O descarga solo los que quieras en una carpeta con esta forma:
@@ -55,6 +55,8 @@ npm run dev
 
 Abre [http://localhost:3000](http://localhost:3000).
 
+La carpeta debe tener meses de un solo año. Para sumar otro, copia `catalogo.json`, `anual/` y `nombres/` de `public/data` a `datos/previo/`, cambia los archivos de `oc/` y `lic/` y vuelve a correrlo.
+
 El script guarda `ids.json` en la carpeta de datos. Consérvalo: mantiene estables los enlaces a organismos y empresas.
 
 ## Comandos
@@ -71,6 +73,7 @@ npm test             # Tests de la preparación de datos
 ```
 scripts/preparar_datos.py    # De los archivos de ChileCompra a los JSON de la página
 scripts/actualizar_datos.py  # Descarga, control y selección de lo que cambió
+scripts/actualizar.sh        # Une los pasos y sube cada año a R2 (lo usa GitHub)
 worker/index.ts              # Entrega /data/* desde Cloudflare R2
 src/app/                     # Página y estilos base
 src/features/explorador/     # Vistas, gráficos, buscador y lectura de datos
@@ -81,7 +84,9 @@ src/lib/mercadopublico.ts    # Cliente de la API de Mercado Público (aún sin u
 
 La página es estática (`npm run build` la deja en `out/`) y los datos viven aparte, en un bucket de Cloudflare R2. `wrangler.jsonc` une ambas partes en un Worker.
 
-`.github/workflows/actualizar-datos.yml` corre una vez al día: descarga los archivos de ChileCompra, los procesa, los compara con la última publicación y sube solo lo que cambió. Se detiene, y la página sigue con los datos anteriores, si un mes pierde más de 2% de sus órdenes, si el monto de un mes cerrado varía más de 10% o si aparece una orden nueva de $100 mil millones o más. Tras revisar el aviso, se puede correr a mano marcando «forzar».
+`.github/workflows/actualizar-datos.yml` corre una vez al día con el año actual y el anterior: descarga los archivos de ChileCompra, los procesa, los compara con la última publicación y sube solo lo que cambió. Se detiene, y la página sigue con los datos anteriores, si un mes pierde más de 2% de sus órdenes, si el monto de un mes cerrado varía más de 10% o si aparece una orden nueva de $100 mil millones o más. Tras revisar el aviso, se puede correr a mano marcando «forzar».
+
+Para cargar años anteriores, córrela a mano con «desde» y «hasta»: hay archivos desde 2007. Los hace uno por uno, del más nuevo al más antiguo, y cada año queda completo antes de pasar al siguiente.
 
 Para activarla:
 
