@@ -3,7 +3,7 @@ import { sinTildes, type Dimension, type Indice } from "./datos";
 import s from "./explorador.module.css";
 
 type Opcion = { dim: Dimension; id: number; nombre: string; tipo: string; clave: string };
-type Props = { indice: Indice; empresas: string[] | null; alElegir: (dim: Dimension, id: number) => void };
+type Props = { indice: Indice; empresas: Record<string, string> | null; alElegir: (dim: Dimension, id: number) => void };
 
 export function Buscador({ indice, empresas, alElegir }: Props) {
   const [q, setQ] = useState("");
@@ -12,13 +12,14 @@ export function Buscador({ indice, empresas, alElegir }: Props) {
   const idLista = useId();
 
   const opciones = useMemo(() => {
-    const crear = (dim: Dimension, tipo: string, nombres: string[]): Opcion[] =>
-      nombres.map((nombre, id) => ({ dim, id, nombre, tipo, clave: sinTildes(nombre) }));
+    const opcion = (dim: Dimension, tipo: string, nombre: string, id: number): Opcion =>
+      ({ dim, id, nombre, tipo, clave: sinTildes(nombre) });
+    const crear = (dim: Dimension, tipo: string, nombres: string[]) => nombres.map((nombre, id) => opcion(dim, tipo, nombre, id));
     return [
       ...crear("rubro", "Rubro", indice.rubros),
       ...crear("region", "Región", indice.regiones),
       ...crear("org", "Organismo", indice.organismos.map((o) => o[0])),
-      ...crear("emp", "Empresa", empresas ?? []),
+      ...Object.entries(empresas ?? {}).map(([id, nombre]) => opcion("emp", "Empresa", nombre, Number(id))),
     ].filter((o) => o.nombre);
   }, [indice, empresas]);
 

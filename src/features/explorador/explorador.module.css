@@ -17,10 +17,10 @@
   font-size: 16px;
   line-height: 1.45;
 }
-.raiz button, .raiz input { font: inherit; color: inherit; }
+.raiz :is(button, input, select) { font: inherit; color: inherit; }
 .raiz button { cursor: pointer; }
 .raiz button:disabled { cursor: default; }
-.raiz :is(button, a, input):focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; box-shadow: 0 0 0 2px var(--tinta); }
+.raiz :is(button, a, input, select):focus-visible { outline: 3px solid var(--sol); outline-offset: 2px; box-shadow: 0 0 0 2px var(--tinta); }
 .raiz h1, .raiz h2, .marca { font-family: var(--f-titulo), system-ui, sans-serif; }
 
 .cabecera {
@@ -60,6 +60,17 @@
   background: linear-gradient(transparent 58%, var(--sol) 58%, var(--sol) 92%, transparent 92%);
 }
 .bajada { max-width: 60ch; margin-top: 20px; font-size: 18px; color: var(--tinta-2); }
+.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 28px; }
+.periodo { display: flex; gap: 8px; }
+.periodo select {
+  min-height: 48px; padding: 0 12px; border: 1.5px solid var(--tinta); border-radius: 12px;
+  background: var(--papel); font-weight: 600; cursor: pointer;
+}
+.formas { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 14px; background: var(--papel); }
+.formas button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: var(--tinta-2); font-weight: 500; }
+.formas button:not(:disabled, [aria-pressed="true"]):hover { background: var(--azul-4); color: var(--tinta); }
+.formas button[aria-pressed="true"] { background: var(--azul); color: #fff; font-weight: 600; }
+.formas button:disabled { text-decoration: line-through; opacity: 0.65; }
 .filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; margin-top: 20px; }
 .chip {
   display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 16px; text-align: left;
@@ -72,6 +83,7 @@
 
 .evolucion { margin-bottom: 20px; }
 .meses { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(26px, 1fr); gap: 6px; overflow-x: auto; }
+.meses[data-anios] { grid-auto-columns: minmax(36px, 1fr); }
 .mes {
   display: grid; grid-template-rows: 20px 130px auto; gap: 4px; justify-items: center;
   min-width: 0; padding: 6px 0; border: 0; border-radius: 10px; background: none;
@@ -87,7 +99,6 @@
 .mes[data-parcial] .mesRiel span { background: repeating-linear-gradient(45deg, var(--azul-3) 0 4px, var(--papel) 4px 7px); }
 .mes[data-parcial][aria-pressed="true"] .mesRiel span { background: repeating-linear-gradient(45deg, var(--azul) 0 4px, var(--papel) 4px 7px); }
 .mesNombre { font-size: 14px; }
-.mesNombre small { display: block; font-size: 12px; color: var(--tinta-2); }
 .mes[aria-pressed="true"] :is(.mesNombre, .mesValor) { font-weight: 700; }
 
 .grilla { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
@@ -170,6 +181,10 @@
   .contenido { padding: 0 12px 32px; }
   .portada { padding: 32px 4px 24px; }
   .bajada { font-size: 17px; }
+  .periodo { width: 100%; }
+  .periodo select { flex: 1; min-width: 0; }
+  .formas { width: 100%; }
+  .formas button { flex: 1 1 auto; }
   .grilla { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .panel { padding: 18px 14px; border-radius: 16px; }
   .meses { gap: 2px; }

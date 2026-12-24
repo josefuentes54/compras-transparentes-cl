@@ -1,17 +1,21 @@
-"""Convierte los archivos mensuales de ChileCompra en los JSON del explorador.
+"""Convierte los archivos de un año de ChileCompra en los JSON del explorador.
 
 Uso: python scripts/preparar_datos.py <carpeta> <public/data>
 
-La carpeta tiene oc/AAAA-MM.zip, lic/AAAA-MM.zip y err/err.csv, bajados de
+La carpeta tiene oc/AAAA-MM.zip, lic/AAAA-MM.zip (del mismo año) y err/err.csv, bajados de
 https://transparenciachc.blob.core.windows.net/{oc-da,lic-da}/AAAA-M.zip y
 .../oc-da/hist_OC_erroneas.csv. El script guarda ahí ids.json, que mantiene fijos los
 números de cada organismo, empresa y rubro para que los enlaces compartidos no cambien.
+
+Cada año se procesa solo. Lo que cruza años (catalogo.json, anual/ y nombres/) se lee de
+<carpeta>/previo, se le reemplaza ese año y se vuelve a escribir.
 
 Cada orden se asigna al rubro de su línea de mayor monto, para que los totales sumen.
 No se publican nombres de personas naturales ni los textos libres de la orden, que
 pueden traer datos personales o de salud: solo el producto de la clasificación oficial.
 """
 import csv
+import gzip
 import io
 import json
 import re
@@ -29,7 +33,14 @@ RUT_EMPRESA = range(59_000_000, 100_000_000)
 RUT_FORMATO = re.compile(r"(\d{1,2}(?:\.?\d{3}){2})-([\dkK])")
 NOMBRE_DE_PERSONAS = re.compile(r"\b(sucesion|suc|comunidad|y otr[oa]s?)\b")
 GRUPOS = 256  # archivos en que se reparten las empresas
-TOP = 3000
+# Compras más grandes que se listan de cada forma de compra: sin separarlas, las licitaciones
+# y tratos directos no dejarían ver ninguna Compra Ágil.
+TOP = 1000
+# En las vistas del año completo las empresas más chicas se juntan en una sola (id -3) y de cada
+# organismo y empresa van solo sus órdenes más grandes: con todo, el archivo pesaría 5 MB.
+EMPRESAS_ANIO = 1500
+TOP_ORG, TOP_EMP = 40, 10
+OTRAS_EMPRESAS = -3
 
 # Topes legales en UTM según cómo se compró. Una orden que supera 10 veces su tope tiene
 # un error de digitación evidente (p. ej. decimales de UF) y queda fuera de los totales.
@@ -47,7 +58,7 @@ REGIONES = [  # de norte a sur: (nombre visible, texto que lo identifica)
     ("Los Ríos", "los rios"), ("Los Lagos", "los lagos"), ("Aysén", "aysen"),
     ("Magallanes", "magallanes"), ("Sin región", ""),
 ]
-MODOS = ["Licitación pública", "Trato directo", "Compra Ágil", "Convenio marco", "Otras"]
+MODOS = ["Licitación pública", "Trato directo", "Compra Ágil", "Convenio marco", "Otras", "Sin información"]
 MENORES = {"de", "del", "la", "las", "los", "el", "y", "e", "en", "para", "por", "a"}
 SIGLAS = {"spa", "s.a.", "sa", "ltda", "eirl", "e.i.r.l."}
 
@@ -74,7 +85,8 @@ def titulo(s):
 
 
 def organismo(s):
-    s = re.sub(r"^(ilustre|i\.?)\s+municipalidad", "MUNICIPALIDAD", " ".join(s.split()), flags=re.I)
+    s = " ".join(s.split())
+    s = re.sub(r"^(ilustre|i\.?)\s+municipalidad", "MUNICIPALIDAD" if s.isupper() else "Municipalidad", s, flags=re.I)
     return titulo(s)
 
 
@@ -108,6 +120,8 @@ def modo(f):
         return 2
     if f["EsTratoDirecto"] == "Si":
         return 1
+    if f["ProcedenciaOC"] in ("", "NA"):  # casi todo 2007 a 2009
+        return 5
     p = plano(f["ProcedenciaOC"])
     return 0 if "licitacion publica" in p else 3 if "convenio marco" in p else 4
 
@@ -135,7 +149,8 @@ def leer(origen, tolerancia=0.0, clave=None):
     total = malas = 0
     with io.TextIOWrapper(z.open(z.namelist()[0]), encoding="latin-1", newline="") as t:
         lector = csv.reader(t, delimiter=";")
-        cab = next(lector)
+        # Hasta 2014 algunos encabezados llevan tilde y después no.
+        cab = ["".join(c for c in unicodedata.normalize("NFD", h) if unicodedata.category(c) != "Mn") for h in next(lector)]
         for fila in lector:
             total += 1
             f = dict(zip(cab, fila))
@@ -156,10 +171,12 @@ def supera_tope(f, monto):
 
 
 def leer_mes(ruta_oc, ruta_lic, erroneas):
-    """Reduce un mes a una tupla por orden y una por licitación, con los nombres aún en texto."""
-    ordenes, mayor, fuera = {}, {}, {"chilecompra": {}, "tope": {}}
+    """Reduce un mes a una tupla por orden y una por licitación, con los nombres aún en texto.
+    Entrega también el nombre de cada código de organismo: hasta 2014 las licitaciones usan otros."""
+    ordenes, mayor, fuera, codigos = {}, {}, {"chilecompra": {}, "tope": {}}, {}
     for f in leer(ruta_oc):
         cod, linea = f["Codigo"], numero(f["totalLineaNeto"])
+        codigos[f["CodigoOrganismoPublico"]] = plano(organismo(f["OrganismoPublico"]))
         if cod in mayor and linea <= mayor[cod]:
             continue
         mayor[cod] = linea
@@ -186,11 +203,11 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
             fichas.setdefault(cod, f)
             rubros[cod][f["Codigoitem"]] = (plano(titulo(f["Rubro1"])), plano(titulo(f["Rubro2"])))
     lics = [
-        (plano(organismo(f["NombreOrganismo"])), region(f["RegionUnidad"]),
+        (f["CodigoOrganismo"], plano(organismo(f["NombreOrganismo"])), region(f["RegionUnidad"]),
          *Counter(rubros[cod].values()).most_common(1)[0][0], int(f["NumeroOferentes"]))
         for cod, f in fichas.items() if f["Estado"] == "Adjudicada"
     ]
-    return list(ordenes.values()), lics, fuera
+    return list(ordenes.values()), lics, fuera, codigos
 
 
 def leer_erroneas(ruta):
@@ -208,17 +225,56 @@ def cubo(filas, *cats):
     return [[*k, *v] for k, v in sorted(acum.items())]
 
 
+def leer_json(ruta):
+    """Lee un JSON, comprimido (como está en R2) o no. None si no existe."""
+    if not ruta.exists():
+        return None
+    datos = ruta.read_bytes()
+    return json.loads(gzip.decompress(datos) if datos[:2] == b"\x1f\x8b" else datos)
+
+
+def agrupar(filas, clave):
+    r = defaultdict(list)
+    for f in filas:
+        r[clave(f)].append(f)
+    return r
+
+
+def proyectar(filas, *cats):
+    """Vuelve a sumar filas [..., monto, cantidad] dejando solo las columnas dadas; -2: no se distingue."""
+    acum = defaultdict(lambda: [0, 0])
+    for f in filas:
+        a = acum[tuple(-2 if c is None else f[c] for c in cats)]
+        a[0] += f[-2]
+        a[1] += f[-1]
+    return [[*k, *v] for k, v in sorted(acum.items())]
+
+
+def mayores(ordenes, n):
+    """Las n órdenes más grandes de cada forma de compra, todas de mayor a menor."""
+    vistas, r = Counter(), []
+    for o in sorted(ordenes, key=lambda o: (-o[10], o[0])):
+        vistas[o[4]] += 1
+        if vistas[o[4]] <= n:
+            r.append(o)
+    return r
+
+
 def main(carpeta, destino):
     sys.stdout.reconfigure(encoding="utf-8")
     carpeta, destino = Path(carpeta), Path(destino)
+    previo = carpeta / "previo"
     ruta_ids = carpeta / "ids.json"
-    previos = json.loads(ruta_ids.read_text(encoding="utf-8")) if ruta_ids.exists() else {}
+    ids = leer_json(ruta_ids) or {}
     # Las claves compuestas (rubro/subrubro) se guardan como texto separado por "|".
-    orgs, provs, prods, n1, n2, n3 = (Indice(previos.get(k, ())) for k in ("org", "emp", "prod", "n1", "n2", "n3"))
+    orgs, provs, prods, n1, n2, n3 = (Indice(ids.get(k, ())) for k in ("org", "emp", "prod", "n1", "n2", "n3"))
     meses = sorted(p.stem for p in (carpeta / "oc").glob("*.zip"))
     faltan = [m for m in meses if not (carpeta / "lic" / f"{m}.zip").exists()]
     if not meses or faltan:
         raise SystemExit(f"Faltan archivos de licitaciones u órdenes: {faltan or 'todos'}")
+    anio = meses[0][:4]
+    if meses[-1][:4] != anio:
+        raise SystemExit("La carpeta debe tener los meses de un solo año")
     erroneas = leer_erroneas(carpeta / "err" / "err.csv")
 
     def guardar(nombre, dato):
@@ -226,14 +282,24 @@ def main(carpeta, destino):
         ruta.parent.mkdir(parents=True, exist_ok=True)
         ruta.write_text(json.dumps(dato, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
-    fichas = []
-    # Series [mes, región, modo, rubro, n2, organismo, empresa, monto, cantidad]; -2: no se distingue.
+    def guardar_rubros(carpeta_rubro, por_rubro, *cats):
+        for r in range(len(n1.valores)):
+            filas = por_rubro.get(r, [])
+            guardar(f"{carpeta_rubro}/{r}.json", {
+                "n2": {f[5]: n2.valores[f[5]] for f in filas}, "n3": {f[6]: n3.valores[f[6]] for f in filas}, "filas": filas and proyectar(filas, *cats),
+            })
+
+    fichas, top, top_org, top_emp, lics_anio, nombre_cod = [], [], defaultdict(list), defaultdict(list), Counter(), {}
+    # Suma del año por [organismo, región, modo, empresa, rubro, n2, n3].
+    anual = defaultdict(lambda: [0, 0])
+    # Series [mes del 0 al 11, región, modo, rubro, n2, organismo, empresa, monto, cantidad]; -2: no se distingue.
     serie = {"global": [], "rubro": defaultdict(list), "org": defaultdict(list), "emp": defaultdict(list)}
     with ProcessPoolExecutor(max_workers=3) as grupo:
         tareas = [grupo.submit(leer_mes, carpeta / "oc" / f"{m}.zip", carpeta / "lic" / f"{m}.zip", erroneas) for m in meses]
-        for im, mes in enumerate(meses):
-            crudas, lics, fuera = tareas[im].result()
-            tareas[im] = None
+        for tarea, mes in enumerate(meses):
+            crudas, lics, fuera, codigos = tareas[tarea].result()
+            tareas[tarea] = None
+            im = int(mes[5:]) - 1
             todas = []
             for cod, dia, org, sector, reg, mod, (a, b, c), prod, nombre_prod, prov, nombre_prov, monto in crudas:
                 pa, pb, pc = plano(a), plano(b), plano(c)
@@ -247,61 +313,116 @@ def main(carpeta, destino):
                 "periodo": mes, "ordenes": len(todas), "monto": sum(o[10] for o in todas),
                 "hasta": max(o[1] for o in todas), "fuera": {k: len(v) for k, v in fuera.items()},
             })
-            guardar(f"{mes}/cubo.json", cubo(todas, 2, 3, 4, 9, 5))
-            guardar(f"{mes}/mayores.json", todas[:TOP])
-            guardar(f"{mes}/licitaciones.json", [[*k, v] for k, v in sorted(Counter(
-                (orgs.pos.get(o, -1), r, n1.pos.get(a, -1), n2.pos.get(f"{a}|{b}", -1), of) for o, r, a, b, of in lics
-            ).items())])
-            por = {"rubro": defaultdict(list), "org": defaultdict(list), "emp": defaultdict(list)}
-            for o in todas:
-                por["rubro"][o[5]].append(o)
-                por["org"][o[2]].append(o)
-                if o[9] >= 0:
-                    por["emp"][o[9] % GRUPOS].append(o)
-            for r in range(len(n1.valores)):
-                filas = por["rubro"][r]
-                guardar(f"{mes}/rubro/{r}.json", {
-                    "n2": {o[6]: n2.valores[o[6]] for o in filas}, "n3": {o[7]: n3.valores[o[7]] for o in filas},
-                    "filas": cubo(filas, 2, 3, 4, 9, 6, 7),
-                })
-                serie["rubro"][r] += [[im, a, b, r, c, -2, -2, *v] for a, b, c, *v in cubo(filas, 3, 4, 6)]
-            for k, filas in por["org"].items():
+            base = cubo(todas, 2, 3, 4, 9, 5, 6, 7)
+            for *k, monto, cantidad in base:
+                a = anual[tuple(k)]
+                a[0] += monto
+                a[1] += cantidad
+            guardar(f"{mes}/cubo.json", proyectar(base, 0, 1, 2, 3, 4))
+            guardar(f"{mes}/mayores.json", mayores(todas, TOP))
+            nombre_cod |= codigos
+            conteo = Counter(
+                (orgs.pos.get(nombre_cod.get(c, o), -1), r, n1.pos.get(a, -1), n2.pos.get(f"{a}|{b}", -1), of)
+                for c, o, r, a, b, of in lics
+            )
+            lics_anio += conteo
+            guardar(f"{mes}/licitaciones.json", [[*k, v] for k, v in sorted(conteo.items())])
+            por_rubro = agrupar(base, lambda f: f[4])
+            guardar_rubros(f"{mes}/rubro", por_rubro, 0, 1, 2, 3, 5, 6)
+            for r, filas in por_rubro.items():
+                serie["rubro"][r] += [[im, *f] for f in proyectar(filas, 1, 2, 4, 5, None, None)]
+            for k, filas in agrupar(base, lambda f: f[0]).items():
+                serie["org"][k] += [[im, *f] for f in proyectar(filas, 1, 2, 4, 5, 0, None)]
+            for k, filas in agrupar((f for f in base if f[3] >= 0), lambda f: f[3] % GRUPOS).items():
+                serie["emp"][k] += [[im, *f] for f in proyectar(filas, 1, 2, 4, 5, 0, 3)]
+            serie["global"] += [[im, *f] for f in proyectar(base, 1, 2, 4, None, None, None)]
+            por_org = agrupar(todas, lambda o: o[2])
+            por_grupo = agrupar((o for o in todas if o[9] >= 0), lambda o: o[9] % GRUPOS)
+            for k, filas in por_org.items():
                 guardar(f"{mes}/org/{k}.json", filas)
-                serie["org"][k] += [[im, a, b, c, d, k, -2, *v] for a, b, c, d, *v in cubo(filas, 3, 4, 5, 6)]
-            for k in range(GRUPOS):
-                guardar(f"{mes}/emp/{k}.json", por["emp"][k])
-                serie["emp"][k] += [[im, *v] for v in cubo(por["emp"][k], 3, 4, 5, 6, 2, 9)]
-            serie["global"] += [[im, a, b, c, -2, -2, -2, *v] for a, b, c, *v in cubo(todas, 3, 4, 5)]
+            for k, filas in por_grupo.items():
+                guardar(f"{mes}/emp/{k}.json", filas)
+            # En los archivos del año el día va junto al mes: 612 es el 12 de junio.
+            fechadas = [[o[0], (im + 1) * 100 + o[1], *o[2:]] for o in todas]
+            top = mayores(top + mayores(fechadas, TOP), TOP)
+            for k, filas in agrupar(fechadas, lambda o: o[2]).items():
+                top_org[k] = mayores(top_org[k] + filas, TOP_ORG)
+            for k, filas in agrupar((o for o in fechadas if o[9] >= 0), lambda o: o[9]).items():
+                top_emp[k] = mayores(top_emp[k] + filas, TOP_EMP)
             print(f"{mes}: {len(todas)} órdenes, ${sum(o[10] for o in todas) / 1e9:,.1f} mil millones, {len(lics)} licitaciones adjudicadas,"
                   f" fuera: " + ", ".join(f"{k} {len(v)} (${sum(v.values()) / 1e9:,.1f} mil MM)" for k, v in fuera.items()), flush=True)
 
-    guardar("serie/global.json", serie["global"])
+    total = [[*k, *v] for k, v in sorted(anual.items())]
+    ventas = Counter()
+    for f in total:
+        if f[3] >= 0:
+            ventas[f[3]] += f[7]
+    visibles = {k for k, _ in ventas.most_common(EMPRESAS_ANIO)} | {-1}
+    juntas = [f if f[3] in visibles else [*f[:3], OTRAS_EMPRESAS, *f[4:]] for f in total]
+    guardar(f"{anio}/cubo.json", proyectar(juntas, 0, 1, 2, 3, 4))
+    guardar(f"{anio}/mayores.json", top)
+    guardar(f"{anio}/licitaciones.json", [[*k, v] for k, v in sorted(lics_anio.items())])
+    por_rubro = agrupar(total, lambda f: f[4])
+    por_org = agrupar(total, lambda f: f[0])
+    por_grupo = agrupar((f for f in total if f[3] >= 0), lambda f: f[3] % GRUPOS)
+    guardar_rubros(f"{anio}/rubro", por_rubro, 0, 1, 2, 3, 5, 6)
+    for k, filas in por_org.items():
+        guardar(f"{anio}/org/{k}.json", {"filas": proyectar(filas, 0, 1, 2, 3, 4), "mayores": top_org[k]})
+    for k, filas in por_grupo.items():
+        suyas = sorted((o for e in {f[3] for f in filas} for o in top_emp[e]), key=lambda o: (-o[10], o[0]))
+        guardar(f"{anio}/emp/{k}.json", {"filas": proyectar(filas, 0, 1, 2, 3, 4), "mayores": suyas})
+    guardar(f"{anio}/serie/global.json", serie["global"])
     for tipo in ("rubro", "org", "emp"):
         for k, filas in serie[tipo].items():
-            guardar(f"serie/{tipo}/{k}.json", filas)
-    # Un número ya publicado puede quedar sin órdenes en un mes o en todos: su archivo va vacío.
-    vacios = (("org", len(orgs.valores), []), ("rubro", len(n1.valores), {"n2": {}, "n3": {}, "filas": []}))
-    for tipo, cantidad, vacio in vacios:
-        for k in range(cantidad):
-            for mes in meses:
-                if not (destino / mes / tipo / f"{k}.json").exists():
-                    guardar(f"{mes}/{tipo}/{k}.json", vacio)
-            if k not in serie[tipo]:
-                guardar(f"serie/{tipo}/{k}.json", [])
-    # Y sin nombre visto en estos archivos, se usa su clave.
-    orgs.valores = [v or [k.capitalize(), "Otros"] for k, v in zip(orgs.pos, orgs.valores)]
-    n1.valores = [v or k.capitalize() for k, v in zip(n1.pos, n1.valores)]
-    guardar("empresas.json", [v or "" for v in provs.valores])
-    guardar("productos.json", [v or "" for v in prods.valores])
-    guardar("indice.json", {
-        "version": f"{datetime.now(timezone.utc):%Y%m%d%H%M}",
-        "meses": fichas, "regiones": [r for r, _ in REGIONES], "modos": MODOS, "grupos": GRUPOS,
-        "rubros": n1.valores, "organismos": orgs.valores,
+            guardar(f"{anio}/serie/{tipo}/{k}.json", filas)
+    guardar(f"{anio}/empresas.json", {k: provs.valores[k] for k in sorted(ventas)})
+    guardar(f"{anio}/productos.json", {i: v for i, v in enumerate(prods.valores) if v is not None})
+
+    # Series por año, con la misma forma que las del mes pero el año en la primera columna.
+    nuevas = {"global": {"global": proyectar(total, 1, 2, 4, None, None, None)}}
+    nuevas["rubro"] = {k: proyectar(v, 1, 2, 4, 5, None, None) for k, v in por_rubro.items()}
+    nuevas["org"] = {k: proyectar(v, 1, 2, 4, 5, 0, None) for k, v in por_org.items()}
+    nuevas["emp"] = {k: proyectar(v, 1, 2, 4, 5, 0, 3) for k, v in por_grupo.items()}
+    for tipo, grupos in nuevas.items():
+        ruta = "anual" if tipo == "global" else f"anual/{tipo}"
+        for k in {str(k) for k in grupos} | {p.stem for p in (previo / ruta).glob("*.json")}:
+            otras = [f for f in leer_json(previo / ruta / f"{k}.json") or [] if f[0] != int(anio)]
+            propias = grupos.get(k if tipo == "global" else int(k), [])
+            guardar(f"{ruta}/{k}.json", sorted(otras + [[int(anio), *f] for f in propias]))
+
+    # Manda el nombre del año más reciente en que aparece cada uno.
+    catalogo = leer_json(previo / "catalogo.json") or {"meses": [], "rubros": [], "organismos": [], "versiones": {}}
+    anteriores = [m for m in catalogo["meses"] if m["periodo"][:4] != anio]
+    reciente = not anteriores or anio >= anteriores[-1]["periodo"][:4]
+
+    def unir(indice, viejos, defecto):
+        viejos = viejos + [None] * (len(indice.valores) - len(viejos))
+        pares = zip(indice.pos, indice.valores, viejos)
+        return [(nuevo or viejo if reciente else viejo or nuevo) or defecto(k) for k, nuevo, viejo in pares]
+
+    for g in range(GRUPOS):
+        viejos = leer_json(previo / "nombres" / f"{g}.json") or {}
+        propios = {str(k): provs.valores[k] for k in ventas if k % GRUPOS == g}
+        unidos = {**viejos, **propios} if reciente else {**propios, **viejos}
+        # Solo quedan los que tienen ventas en algún año ya con las reglas de hoy: si un proveedor
+        # deja de contar como empresa, su nombre se va al reprocesar sus años.
+        vigentes = {str(f[6]) for f in leer_json(destino / "anual" / "emp" / f"{g}.json") or []}
+        unidos = {k: v for k, v in unidos.items() if k in vigentes}
+        guardar(f"nombres/{g}.json", dict(sorted(unidos.items(), key=lambda x: int(x[0]))))
+    version = f"{datetime.now(timezone.utc):%Y%m%d%H%M}"
+    guardar("catalogo.json", {
+        "version": version, "versiones": {**catalogo["versiones"], anio: version},
+        "meses": sorted(anteriores + fichas, key=lambda m: m["periodo"]),
+        "regiones": [r for r, _ in REGIONES], "modos": MODOS, "grupos": GRUPOS,
+        "rubros": unir(n1, catalogo["rubros"], str.capitalize),
+        "organismos": unir(orgs, catalogo["organismos"], lambda k: [k.capitalize(), "Otros"]),
     })
     ruta_ids.write_text(json.dumps({
         k: list(v.pos) for k, v in (("org", orgs), ("emp", provs), ("prod", prods), ("n1", n1), ("n2", n2), ("n3", n3))
     }, ensure_ascii=False), encoding="utf-8")
-    print(f"{len(orgs.valores)} organismos, {len(provs.valores)} empresas, {len(n1.valores)} rubros")
+    print(f"{anio}: {len(por_org)} organismos, {len(ventas)} empresas, {len(por_rubro)} rubros. Órdenes más grandes:")
+    for o in top[:10]:
+        print(f"  {o[0]}: ${o[10] / 1e9:,.1f} mil millones, {orgs.valores[o[2]][0]}")
 
 
 if __name__ == "__main__":

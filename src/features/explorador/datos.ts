@@ -13,6 +13,8 @@ export type Mes = {
 export type Indice = {
   /** Cambia en cada actualización de los datos. */
   version: string;
+  /** Última actualización de cada año. */
+  versiones: Record<string, string>;
   meses: Mes[];
   /** Cantidad de archivos en que se reparten las empresas. */
   grupos: number;
@@ -22,10 +24,21 @@ export type Indice = {
   organismos: [nombre: string, sector: string][];
 };
 
-/** [código, día, organismo, región, modo, rubro, n2, n3, producto, empresa (-1: no es empresa), monto] */
+/** Lo que se está mirando: un mes, o un año completo si `mes` es null. */
+export type Periodo = {
+  /** "2019" o "2019-06": también es la carpeta de sus datos. */
+  clave: string;
+  anio: string;
+  mes: Mes | null;
+  /** Solo el último mes con datos, y su año, están sin terminar. */
+  hasta: string | null;
+  fuera: Mes["fuera"];
+};
+
+/** El día es 612 (12 de junio) en los archivos del año. [código, día, organismo, región, modo, rubro, n2, n3, producto, empresa (-1: no es empresa), monto] */
 export type Orden = [string, number, number, number, number, number, number, number, number, number, number];
 
-/** [organismo, región, modo, empresa, rubro, monto, cantidad] */
+/** [organismo, región, modo, empresa (-3: las más chicas del año, juntas), rubro, monto, cantidad] */
 export type FilaCubo = number[];
 
 export type DetalleRubro = {
@@ -35,33 +48,44 @@ export type DetalleRubro = {
   filas: number[][];
 };
 
+/** Lo que compró un organismo, o vendió un grupo de empresas, en un año. */
+export type DetalleAnual = { filas: FilaCubo[]; mayores: Orden[] };
+
 export const DIMENSIONES = ["org", "region", "modo", "emp", "rubro", "n2"] as const;
 export type Dimension = (typeof DIMENSIONES)[number];
 export type Filtros = Partial<Record<Dimension, number>>;
 
-const INDICE = "indice.json";
+const INDICE = "catalogo.json";
 const cache = new Map<string, Promise<unknown>>();
 
 /** El índice se revalida siempre; el resto lleva su versión en la dirección y se guarda en el navegador. */
 async function direccion(ruta: string): Promise<string> {
-  return ruta === INDICE ? `/data/${ruta}` : `/data/${ruta}?v=${(await pedir<Indice>(INDICE)).version}`;
+  if (ruta === INDICE) return `/data/${ruta}`;
+  const { version, versiones } = (await pedir<Indice>(INDICE))!;
+  // Un año cerrado no cambia: conserva su versión y sigue guardado aunque se actualice el actual.
+  return `/data/${ruta}?v=${versiones[ruta.slice(0, 4)] ?? version}`;
 }
 
-function pedir<T>(ruta: string): Promise<T> {
+/** Entrega null si el archivo no existe: un organismo sin compras en el período no tiene archivo. */
+function pedir<T>(ruta: string): Promise<T | null> {
   let p = cache.get(ruta);
   if (!p) {
     p = direccion(ruta).then((u) => fetch(u)).then((r) => {
+      if (r.status === 404 && ruta !== INDICE) return null;
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     });
     p.catch(() => cache.delete(ruta));
     cache.set(ruta, p);
   }
-  return p as Promise<T>;
+  return p as Promise<T | null>;
 }
 
-/** Lee un JSON de /data. `dato` es null mientras carga la ruta pedida. */
-export function useDatos<T>(ruta: string | null): { dato: T | null; error: boolean } {
+/**
+ * Lee un JSON de /data. `dato` es null mientras carga la ruta pedida. `vacio` es lo que
+ * se entrega si el archivo no existe; sin él, que falte es un error.
+ */
+export function useDatos<T>(ruta: string | null, vacio?: T): { dato: T | null; error: boolean } {
   const [estado, setEstado] = useState<{ ruta: string; dato: T | null; error: boolean } | null>(null);
   useEffect(() => {
     if (!ruta) return;
@@ -74,7 +98,9 @@ export function useDatos<T>(ruta: string | null): { dato: T | null; error: boole
       vigente = false;
     };
   }, [ruta]);
-  return estado && estado.ruta === ruta ? estado : { dato: null, error: false };
+  if (!estado || estado.ruta !== ruta) return { dato: null, error: false };
+  const dato = estado.dato ?? (estado.error ? null : vacio ?? null);
+  return { dato, error: dato === null };
 }
 
 export type Suma = { monto: number; ordenes: number };
@@ -149,33 +175,44 @@ export function filtrarOrdenes(ordenes: Orden[], f: Filtros): Orden[] {
 /** [organismo, región, rubro, n2, oferentes, cantidad] */
 export type FilaLicitacion = [number, number, number, number, number, number];
 
-/** [mes, región, modo, rubro, n2, organismo, empresa, monto, cantidad]; -2: el archivo no lo distingue. */
+/** [mes (del 0 al 11) o año, región, modo, rubro, n2, organismo, empresa, monto, cantidad]; -2: el archivo no lo distingue. */
 export type FilaSerie = number[];
 
-/** El archivo más chico que distingue todos los filtros puestos. */
-export function rutaSerie(f: Filtros, grupos: number): string {
-  if (f.emp !== undefined) return `serie/emp/${f.emp % grupos}.json`;
-  if (f.org !== undefined) return `serie/org/${f.org}.json`;
-  if (f.rubro !== undefined) return `serie/rubro/${f.rubro}.json`;
-  return "serie/global.json";
+/** El archivo más chico que distingue todos los filtros puestos. Base: "2019/serie" (sus meses) o "anual". */
+export function rutaSerie(base: string, f: Filtros, grupos: number): string {
+  if (f.emp !== undefined) return `${base}/emp/${f.emp % grupos}.json`;
+  if (f.org !== undefined) return `${base}/org/${f.org}.json`;
+  if (f.rubro !== undefined) return `${base}/rubro/${f.rubro}.json`;
+  return `${base}/global.json`;
 }
 
-export function porMes(filas: FilaSerie[], f: Filtros, meses: number): Suma[] {
-  const r = Array.from({ length: meses }, () => ({ monto: 0, ordenes: 0 }));
+/** Suma la serie por su primera columna: el mes o el año. */
+export function porTiempo(filas: FilaSerie[], f: Filtros): Map<number, Suma> {
+  const r: Grupo = new Map();
   const filtro = [f.region, f.modo, f.rubro, f.n2, f.org, f.emp];
   for (const fila of filas) {
     if (filtro.some((v, i) => v !== undefined && v !== fila[i + 1])) continue;
-    const mes = r[fila[0]];
-    if (!mes) continue; // mes agregado después de abrir la página
-    mes.monto += fila[7];
-    mes.ordenes += fila[8];
+    sumar(r, fila[0], fila[7], fila[8]);
   }
   return r;
 }
 
-/** Un mes está completo si ya hay datos de uno posterior. */
-export function mesPorDefecto(meses: Mes[]): number {
-  return Math.max(meses.length - 2, 0);
+/** El período de la dirección; si no hay o no existe, el último mes completo (el que tiene otro después). */
+export function leerPeriodo(meses: Mes[], pedido: string | null): Periodo {
+  const ultimo = meses[meses.length - 1];
+  const delAnio = pedido?.length === 4 ? meses.filter((m) => m.periodo.startsWith(`${pedido}-`)) : [];
+  const mes = delAnio.length ? null : meses.find((m) => m.periodo === pedido) ?? meses[Math.max(meses.length - 2, 0)];
+  const incluidos = mes ? [mes] : delAnio;
+  return {
+    clave: mes ? mes.periodo : pedido!,
+    anio: incluidos[0].periodo.slice(0, 4),
+    mes,
+    hasta: incluidos.includes(ultimo) ? `${ultimo.hasta} de ${nombreMes(ultimo.periodo)}` : null,
+    fuera: {
+      chilecompra: incluidos.reduce((a, m) => a + m.fuera.chilecompra, 0),
+      tope: incluidos.reduce((a, m) => a + m.fuera.tope, 0),
+    },
+  };
 }
 
 const TRAMOS: [nombre: string, hasta: number][] = [
@@ -217,7 +254,11 @@ export function porcentaje(parte: number, total: number): string {
 
 export const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** "2019-06" pasa a "junio de 2019"; "2019" queda igual. */
 export function nombrePeriodo(p: string): string {
+  if (p.length === 4) return p;
   const [a, m] = p.split("-").map(Number);
   return new Date(a, m - 1, 1).toLocaleDateString("es-CL", { month: "long", year: "numeric" });
 }
+
+export const nombreMes = (p: string) => nombrePeriodo(p).split(" ")[0];

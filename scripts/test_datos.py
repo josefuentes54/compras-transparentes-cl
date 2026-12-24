@@ -2,6 +2,7 @@
 import gzip
 import io
 import json
+import shutil
 import tempfile
 import unittest
 import urllib.error
@@ -28,7 +29,7 @@ def un_zip():
 
 
 class Descarga(unittest.TestCase):
-    def correr(self, hoy, faltan=()):
+    def correr(self, anio, hoy, faltan=()):
         pedidos = []
 
         def abrir(url, timeout):
@@ -39,22 +40,22 @@ class Descarga(unittest.TestCase):
             return respuesta(un_zip())
 
         with tempfile.TemporaryDirectory() as d, mock.patch("urllib.request.urlopen", abrir):
-            act.descargar(d, hoy)
+            act.descargar(d, anio, hoy)
             return pedidos, sorted(p.stem for p in Path(d, "oc").glob("*.zip"))
 
-    def test_cruza_el_ano(self):
-        pedidos, meses = self.correr(datetime(2027, 2, 3))
-        self.assertEqual(len(meses), 14)
-        self.assertEqual(meses[-1], "2027-02")
+    def test_ano_en_curso_y_cerrado(self):
+        pedidos, meses = self.correr(2027, datetime(2027, 2, 3))
+        self.assertEqual(meses, ["2027-01", "2027-02"])
         self.assertIn("lic-da/2027-1.zip", pedidos)
+        self.assertEqual(len(self.correr(2007, datetime(2027, 2, 3))[1]), 12)
 
     def test_mes_nuevo_sin_archivo(self):
-        _, meses = self.correr(datetime(2027, 1, 1), {"lic-da/2027-1.zip"})
-        self.assertEqual(meses[-1], "2026-12")
+        _, meses = self.correr(2027, datetime(2027, 1, 1), {"lic-da/2027-1.zip"})
+        self.assertEqual(meses, [])
 
     def test_mes_cerrado_sin_archivo(self):
         with self.assertRaises(SystemExit):
-            self.correr(datetime(2027, 1, 1), {"oc-da/2026-5.zip"})
+            self.correr(2026, datetime(2027, 1, 1), {"oc-da/2026-12.zip"})
 
     def test_archivo_incompleto(self):
         with tempfile.TemporaryDirectory() as d, mock.patch("time.sleep"), \
@@ -84,21 +85,131 @@ class Comparacion(unittest.TestCase):
     def test_solo_envia_lo_que_cambio(self):
         with tempfile.TemporaryDirectory() as d:
             c, s = Path(d, "c"), Path(d, "s")
-            (s / "2026-01").mkdir(parents=True)
+
+            def escribir(nombre, dato):
+                ruta = s / nombre
+                ruta.parent.mkdir(parents=True, exist_ok=True)
+                ruta.write_text(json.dumps(dato))
+
+            def enviados(envio):
+                return {p.relative_to(envio).as_posix() for p in envio.rglob("*.json") if "estado" not in p.parts}
+
+            escribir("2026-01/mayores.json", [])
+            escribir("2026-01/org/1.json", [1])
+            escribir("2026/empresas.json", [1])
+            escribir("anual/org/1.json", [1])
+            escribir("anual/org/2.json", [2])
+            escribir("catalogo.json", {"meses": [
+                {"periodo": "2025-01", "ordenes": 9, "monto": 9}, {"periodo": "2026-01", "ordenes": 1, "monto": 1}]})
+            e1, e2 = Path(d, "e1"), Path(d, "e2")
+            act.comparar(c, s, e1, 2026)
+            self.assertEqual(len(enviados(e1)), 6)
+            self.assertEqual(list(json.loads((e1 / "estado/resumen.json").read_text())["meses"]), ["2026-01"])
+
             c.mkdir()
-            (s / "2026-01" / "mayores.json").write_text("[]")
-            (s / "empresas.json").write_text("[1]")
-            (s / "indice.json").write_text(json.dumps({"meses": [{"periodo": "2026-01", "ordenes": 1, "monto": 1}]}))
-            act.comparar(c, s, Path(d, "e1"))
-            self.assertEqual(len(list(Path(d, "e1", "data").rglob("*.json"))), 2)
-            for f in Path(d, "e1", "estado").iterdir():
-                f.rename(c / f.name)
-            (s / "empresas.json").write_text("[2]")
-            act.comparar(c, s, Path(d, "e2"))
-            enviados = [p for p in Path(d, "e2", "data").rglob("*.json")]
-            self.assertEqual([p.name for p in enviados], ["empresas.json"])
-            self.assertEqual(gzip.decompress(enviados[0].read_bytes()), b"[2]")
-            self.assertTrue(Path(d, "e2", "indice", "indice.json").exists())
+            (e1 / "estado").rename(c / "estado")
+            (e1 / "data").rename(c / "previo")
+            escribir("2026/empresas.json", [2])
+            escribir("anual/org/2.json", [3])
+            (s / "2026-01/org/1.json").unlink()
+            act.comparar(c, s, e2, 2026)
+            self.assertEqual(enviados(e2), {
+                "catalogo/catalogo.json", "data/2026/empresas.json", "data/anual/org/2.json", "data/2026-01/org/1.json"})
+            self.assertEqual(gzip.decompress((e2 / "data/2026/empresas.json").read_bytes()), b"[2]")
+            self.assertEqual(gzip.decompress((e2 / "data/2026-01/org/1.json").read_bytes()), b"null")
+
+
+def orden(cod, dia, prov, monto, org="Hospital Uno", mod=0):
+    rubros = ("Salud", "Medicamentos", "Vacunas")
+    return (cod, dia, org, "Salud", 6, mod, rubros, "1", "Vacuna", prov and str(prov), prov and f"Empresa {prov}", monto)
+
+
+class HiloFalso:
+    """Reemplaza al grupo de procesos para poder simular leer_mes."""
+    def __init__(self, **_): pass
+    def __enter__(self): return self
+    def __exit__(self, *_): pass
+    def submit(self, f, *a): return mock.Mock(result=lambda: f(*a))
+
+
+class PorAno(unittest.TestCase):
+    def procesar(self, d, anio, meses):
+        c, s = Path(d, "c"), Path(d, f"s{anio}")
+        for t in ("oc", "lic"):
+            (c / t).mkdir(parents=True, exist_ok=True)
+            for viejo in (c / t).iterdir():
+                viejo.unlink()
+            for m in meses:
+                (c / t / f"{m}.zip").touch()
+        fuera = {"chilecompra": {}, "tope": {}}
+        with mock.patch.object(prep, "leer_erroneas", lambda r: set()), mock.patch.object(prep, "ProcessPoolExecutor", HiloFalso), \
+                mock.patch.object(prep, "leer_mes", lambda oc, lic, e: (meses[oc.stem], [("99", "nombre antiguo", 6, "salud", "medicamentos", 2)], fuera, {"99": "hospital uno"})):
+            prep.main(c, s)
+        for nombre in ("catalogo.json", "anual", "nombres"):  # lo que cruza años queda como "previo"
+            (c / "previo").mkdir(exist_ok=True)
+            destino = c / "previo" / nombre
+            if destino.exists():
+                shutil.rmtree(destino) if destino.is_dir() else destino.unlink()
+            origen = s / nombre
+            shutil.copytree(origen, destino) if origen.is_dir() else shutil.copy(origen, destino)
+        return lambda ruta: json.loads((s / ruta).read_text(encoding="utf-8"))
+
+    def test_suma_y_une_los_anos(self):
+        with tempfile.TemporaryDirectory() as d:
+            leer = self.procesar(d, 2026, {
+                "2026-01": [orden("A", 5, 7, 100), orden("B", 6, None, 50)],
+                "2026-02": [orden("C", 12, 7, 300, mod=2)],
+            })
+            self.assertEqual(sum(f[-2] for f in leer("2026/cubo.json")), 450)
+            self.assertEqual([o[:2] for o in leer("2026/org/0.json")["mayores"]], [["C", 212], ["A", 105], ["B", 106]])
+            self.assertEqual(leer("2026/licitaciones.json"), [[0, 6, 0, 0, 2, 2]])
+            self.assertEqual(sorted({f[0] for f in leer("2026/serie/org/0.json")}), [0, 1])
+
+            leer = self.procesar(d, 2015, {"2015-03": [orden("D", 1, 7, 10), orden("E", 1, 8, 5, org="Servicio Viejo")]})
+            anual = leer("anual/global.json")
+            self.assertEqual({a: sum(f[-2] for f in anual if f[0] == a) for a in (2015, 2026)}, {2015: 15, 2026: 450})
+            catalogo = leer("catalogo.json")
+            self.assertEqual([m["periodo"] for m in catalogo["meses"]], ["2015-03", "2026-01", "2026-02"])
+            self.assertEqual([o[0] for o in catalogo["organismos"]], ["Hospital Uno", "Servicio Viejo"])
+            self.assertEqual(leer("nombres/0.json"), {"0": "Empresa 7"})
+            self.assertEqual(leer("nombres/1.json"), {"1": "Empresa 8"})
+
+            # Volver a procesar un año reemplaza sus cifras, no las duplica, y saca lo que desapareció.
+            leer = self.procesar(d, 2015, {"2015-03": [orden("D", 1, 7, 20)]})
+            self.assertEqual(sum(f[-2] for f in leer("anual/global.json") if f[0] == 2015), 20)
+            self.assertEqual(leer("anual/org/1.json"), [])
+
+    def test_borra_el_nombre_de_quien_ya_no_es_empresa(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.procesar(d, 2015, {"2015-03": [orden("D", 1, 7, 10)]})
+            leer = self.procesar(d, 2026, {"2026-01": [orden("A", 1, 7, 10)]})
+            leer = self.procesar(d, 2026, {"2026-01": [orden("A", 1, None, 10)]})
+            self.assertEqual(leer("nombres/0.json"), {"0": "Empresa 7"})  # aún vale en 2015
+            leer = self.procesar(d, 2015, {"2015-03": [orden("D", 1, None, 10)]})
+            self.assertEqual(leer("nombres/0.json"), {})
+            self.assertEqual(leer("2015/empresas.json"), {})
+
+
+class Ranking(unittest.TestCase):
+    def test_guarda_las_mayores_de_cada_forma(self):
+        ordenes = [[str(i), 1, 0, 0, i % 2 * 2, 0, 0, 0, 0, 0, 100 - i] for i in range(10)]
+        self.assertEqual([o[0] for o in prep.mayores(ordenes, 2)], ["0", "1", "2", "3"])
+        chicas = [["a", 1, 0, 0, 0, 0, 0, 0, 0, 0, 9], ["b", 1, 0, 0, 0, 0, 0, 0, 0, 0, 8], ["c", 1, 0, 0, 2, 0, 0, 0, 0, 0, 1]]
+        self.assertEqual([o[0] for o in prep.mayores(chicas, 1)], ["a", "c"])
+
+
+class Lectura(unittest.TestCase):
+    def test_encabezado_con_tilde(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d, "a.zip")
+            with zipfile.ZipFile(ruta, "w") as z:
+                z.writestr("a.csv", "Tipo de Adquisición;Otro\nx;1\n".encode("latin-1"))
+            self.assertEqual(list(prep.leer(ruta)), [{"Tipo de Adquisicion": "x", "Otro": "1"}])
+
+    def test_forma_de_compra(self):
+        f = {"EsCompraAgil": "No", "EsTratoDirecto": "NA", "ProcedenciaOC": "NA"}
+        self.assertEqual(prep.MODOS[prep.modo(f)], "Sin información")
+        self.assertEqual(prep.MODOS[prep.modo({**f, "EsCompraAgil": "Si"})], "Compra Ágil")
 
 
 class Privacidad(unittest.TestCase):

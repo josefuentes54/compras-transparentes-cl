@@ -17,7 +17,7 @@ const worker = {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Encoding": "gzip",
       ETag: objeto.httpEtag,
-      // Con ?v= la dirección cambia en cada actualización; sin ella (indice.json) siempre se revalida.
+      // Con ?v= la dirección cambia en cada actualización; sin ella (catalogo.json) siempre se revalida.
       "Cache-Control": url.searchParams.has("v") ? "public, max-age=604800" : "no-cache",
     });
     if (!objeto.body) return new Response(null, { status: 304, headers });
