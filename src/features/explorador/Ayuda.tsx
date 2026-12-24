@@ -46,6 +46,13 @@ export function Ayuda() {
           <div>
             <h2>Lo que no sumamos</h2>
             <p>{indice ? `Dejamos fuera las órdenes con montos evidentemente equivocados: ${excluidas(indice)}.` : "Dejamos fuera las órdenes con montos evidentemente equivocados."}</p>
+            <h2>Lo que falta en el archivo</h2>
+            <p>
+              Los totales de 2024 calzan con los que{" "}
+              <a href="https://www.chilecompra.cl/2025/06/montos-transados-en-la-plataforma-mercado-publico-superaron-los-us-17-643-millones-en-2024/">informó ChileCompra</a>{" "}
+              en salud, municipalidades y gobierno central, con menos de 1% de diferencia. En Obras Públicas el archivo trae
+              cerca de la mitad, casi todo por la Dirección General de Obras Públicas.
+            </p>
           </div>
         </section>
       </main>

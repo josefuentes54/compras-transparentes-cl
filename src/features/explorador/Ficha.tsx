@@ -19,6 +19,8 @@ const ANUAL_VACIO: DetalleAnual = { filas: [], mayores: [] };
 const TRATO_DIRECTO = 1;
 const SIN_INFORMACION = 5;
 const MAYORES = 5;
+/** Organismos con menos compras en el archivo que en las cifras de ChileCompra. Sus números son fijos. */
+const INCOMPLETOS = [13]; // Dirección General de Obras Públicas
 
 const ordenar = (g: Map<number, Suma>) => [...g].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.monto - a.monto);
 
@@ -82,6 +84,9 @@ function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number
           {hasta ? `En ${anio}, hasta el ${hasta},` : `En ${anio}`} compró <strong>{pesos(porAnio.get(anio)!)}</strong>
           {r && ` en ${entero(r.total.ordenes)} ${r.total.ordenes === 1 ? "orden" : "órdenes"} de compra`}.
         </p>
+        {INCOMPLETOS.includes(org) && (
+          <p>Ojo: ChileCompra informa montos bastante mayores para este organismo que los que trae su archivo de datos abiertos. <Link href="/?ver=ayuda">Más detalles</Link></p>
+        )}
         <div className={s.acciones}>
           <a className={s.boton} target="_blank" rel="noopener noreferrer"
             href={`https://wa.me/?text=${encodeURIComponent(`Mira en qué compra ${nombre}: ${direccion}`)}`}>Compartir por WhatsApp</a>
