@@ -36,7 +36,13 @@ NOMBRES = frozenset(Path(__file__).with_name("nombres_de_personas.txt").read_tex
 UNIONES = {"de", "del", "la", "las", "los", "y", "e"}
 TIPO_LEGAL = re.compile(
     r"\b(s\.? ?p\.? ?a|ltda|limitada|s\.? ?a|e\.? ?i\.? ?r\.? ?l)\b\.?|^(sociedad|soc|empresas?|comercial|compania|cia)\b")
-SUCURSAL_GENERICA = re.compile(r"^(casa matriz|matriz|casa central|central|sucursal|principal|oficina|bodega|local|chile|na$|\W*$)|\d{6}")
+# El nombre de fantasía lo escribe cada proveedor: puede ser una ciudad, un correo, un teléfono o una persona.
+# Solo se usa si algo dice que es una empresa.
+GIRO = re.compile(
+    r"\b(chile|servicios|transportes|constructora|construccion(es)?|ingenieria|comercializadora|distribuidora|importadora"
+    r"|consultor(a|es|ia)|laboratorios?|clinica|farmacia|tecnologias?|soluciones|inversiones|asesorias|capacitacion|editorial"
+    r"|imprenta|ferreteria|automotriz|maquinarias?|alimentos|seguridad|equipos|insumos|telecomunicaciones|comunicaciones)\b")
+CON_CONTACTO = re.compile(r"@|www|https?:|(\d\W*){6}")
 NOMBRE_DE_PERSONAS = re.compile(r"\b(sucesion|suc|comunidad|y otr[oa]s?)\b")
 GRUPOS = 256  # archivos en que se reparten las empresas
 # Compras más grandes que se listan de cada forma de compra: sin separarlas, las licitaciones
@@ -141,7 +147,8 @@ def nombre_empresa(f):
         return titulo(f["NombreProveedor"])
     fantasia = plano(f["Sucursal"])
     con_nombres = any(p in NOMBRES for p in re.findall(r"[a-z]+", fantasia))
-    if SUCURSAL_GENERICA.search(fantasia) or NOMBRE_DE_PERSONAS.search(fantasia) or con_nombres and not TIPO_LEGAL.search(fantasia):
+    legal = TIPO_LEGAL.search(fantasia)
+    if CON_CONTACTO.search(fantasia) or NOMBRE_DE_PERSONAS.search(fantasia) or not (legal or GIRO.search(fantasia) and not con_nombres):
         return ""
     return titulo(f["Sucursal"])
 
@@ -440,9 +447,10 @@ def main(carpeta, destino):
         return [(nuevo or viejo if reciente else viejo or nuevo) or defecto(k) for k, nuevo, viejo in pares]
 
     for g in range(GRUPOS):
-        viejos = leer_json(previo / "nombres" / f"{g}.json") or {}
+        # Los guardados pasan por la regla de hoy, y uno vacío nunca tapa a uno que sirve.
+        viejos = {k: v for k, v in (leer_json(previo / "nombres" / f"{g}.json") or {}).items() if v and not parece_persona(v)}
         propios = {str(k): provs.valores[k] for k in ventas if k % GRUPOS == g}
-        unidos = {**viejos, **propios} if reciente else {**propios, **viejos}
+        unidos = {**propios, **viejos, **({k: v for k, v in propios.items() if v} if reciente else {})}
         # Solo quedan los que tienen ventas en algún año ya con las reglas de hoy: si un proveedor
         # deja de contar como empresa, su nombre se va al reprocesar sus años.
         vigentes = {str(f[6]) for f in leer_json(destino / "anual" / "emp" / f"{g}.json") or []}

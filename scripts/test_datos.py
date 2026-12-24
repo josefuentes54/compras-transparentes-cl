@@ -190,6 +190,17 @@ class PorAno(unittest.TestCase):
             self.assertEqual(leer("2015/empresas.json"), {})
 
 
+    def test_no_conserva_un_nombre_de_pila_ya_guardado(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.procesar(d, 2026, {"2026-01": [orden("A", 1, 7, 10)]})
+            guardado = Path(d, "c/previo/nombres/0.json")
+            for anio, mes in ((2015, "2015-03"), (2026, "2026-01")):
+                guardado.write_text('{"0": "Marco Antonio"}', encoding="utf-8")
+                sin_nombre = (*orden("D", 1, 7, 10)[:10], "", 10)
+                leer = self.procesar(d, anio, {mes: [sin_nombre]})
+                self.assertEqual(leer("nombres/0.json"), {"0": ""})
+
+
 class Ranking(unittest.TestCase):
     def test_guarda_las_mayores_de_cada_forma(self):
         ordenes = [[str(i), 1, 0, 0, i % 2 * 2, 0, 0, 0, 0, 0, 100 - i] for i in range(10)]
@@ -235,7 +246,8 @@ class Privacidad(unittest.TestCase):
         self.assertEqual(nombre("MARCO ANTONIO", "Fantasía Chile"), "Fantasía Chile")
         self.assertEqual(nombre("Marco Antonio", "Casa Matriz"), "")
         self.assertEqual(nombre("Marco Antonio", "Marco Pérez"), "")
-        self.assertEqual(nombre("Marco Antonio", "76123456k"), "")
+        for dudoso in ("76123456k", "76.123.456-0 SpA", "9 1234 5678 Ltda", "ventas@empresa.cl SpA", "Temuco", "Apellidoraro Otroraro"):
+            self.assertEqual(nombre("Marco Antonio", dudoso), "", dudoso)
         self.assertEqual(nombre("Marco", "Servicios Pérez SpA"), "Servicios Pérez SpA")
         self.assertEqual(nombre("Marco Antonio Apellidoraro", ""), "")
         self.assertEqual(nombre("Pérez y Soto Ltda.", "Casa Matriz"), "Pérez y Soto Ltda.")
