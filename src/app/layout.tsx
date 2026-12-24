@@ -12,6 +12,15 @@ export const metadata: Metadata = {
   title: "Compras Transparentes: en qué compra el Estado de Chile",
   description:
     "Explora las órdenes de compra del Estado de Chile por rubro, región, organismo y empresa, con los datos abiertos de ChileCompra.",
+  // La imagen es opengraph-image.png, en esta carpeta.
+  openGraph: {
+    type: "website",
+    locale: "es_CL",
+    siteName: "Compras Transparentes",
+    title: "Mira qué compra el Estado con la plata de todos",
+    description: "Busca tu municipalidad, un hospital o una empresa y mira sus compras en gráficos fáciles de entender.",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
