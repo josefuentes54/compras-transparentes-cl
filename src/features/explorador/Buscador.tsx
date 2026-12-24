@@ -7,7 +7,7 @@ type Props = {
   /** null mientras carga. */
   indice: Indice | null;
   empresas: Record<string, string> | null;
-  alElegir: (dim: Dimension, id: number) => void;
+  alElegir: (dim: Dimension, id: number, nombre: string) => void;
   /** Texto con que parte; si viene, el buscador se abre solo. */
   inicial?: string;
   alEnfocar?: () => void;
@@ -53,7 +53,7 @@ export function Buscador({ indice, empresas, alElegir, inicial = "", alEnfocar, 
   const visible = abierto && largo >= 2;
 
   function elegir(o: Opcion) {
-    alElegir(o.dim, o.id);
+    alElegir(o.dim, o.id, o.nombre);
     setQ("");
     setAbierto(false);
   }

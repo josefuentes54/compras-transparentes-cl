@@ -1,3 +1,4 @@
+import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { Barras } from "./Barras";
 import { entero, pesos, useVarios, type FilaSerie, type Indice } from "./datos";
@@ -21,6 +22,7 @@ export const SALVEDAD = "En algunas comunas, una corporación municipal compra a
 
 /** Compras por habitante de una municipalidad, junto a las comunas de población más parecida. */
 export function PorHabitante({ indice, org, anio, hasta }: { indice: Indice; org: number; anio: number; hasta: string | null }) {
+  const router = useRouter();
   const propios = HABITANTES[org];
   const grupo = useMemo(() => {
     const otras = Object.keys(HABITANTES).map(Number).filter((o) => o !== org)
@@ -47,8 +49,7 @@ export function PorHabitante({ indice, org, anio, hasta }: { indice: Indice; org
       <Barras items={items} total={0} elegido={org} valor={(v) => pesos(Math.round(v))}
         alElegir={(o) => {
           if (o === org) return;
-          window.history.pushState(null, "", enlaceComparar(org, o, anio));
-          window.scrollTo(0, 0);
+          router.push(enlaceComparar(org, o, anio));
         }} />
       <p className={s.fuente}>
         Población del <a href="https://censo2024.ine.gob.cl/">Censo 2024</a> del INE. {SALVEDAD}

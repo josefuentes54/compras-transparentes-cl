@@ -1,3 +1,5 @@
+"use client";
+
 import { FORMAS_EXPLICADAS, PALABRAS } from "./Glosario";
 import { useDatos, type Indice } from "./datos";
 import { Cabecera, excluidas, Pie } from "./Marco";

@@ -1,3 +1,5 @@
+"use client";
+
 import { anioVigente, leerPeriodo, useDatos, type Indice } from "./datos";
 import { Aviso, Cabecera, Pie } from "./Marco";
 import { Oferentes } from "./Oferentes";

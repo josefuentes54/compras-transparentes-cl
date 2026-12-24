@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { Buscador } from "./Buscador";
 import {
@@ -22,6 +25,12 @@ const EJEMPLOS: [a: number, b: number, nombre: string][] = [
 ];
 
 type Lado = number | undefined;
+
+/** La comparación que pide la dirección. */
+export function ComparadorPedido() {
+  const q = useSearchParams();
+  return <Comparador pedido={q.get("organismos") ?? ""} anioPedido={q.get("anio")} />;
+}
 
 /** Dos organismos lado a lado. `pedido` viene de la dirección: "72,40", "72" o ",40". */
 export function Comparador({ pedido, anioPedido }: { pedido: string; anioPedido: string | null }) {
@@ -52,7 +61,7 @@ export function Comparador({ pedido, anioPedido }: { pedido: string; anioPedido:
                       alElegir={(_, id) => ir(i ? [lados[0], id] : [id, lados[1]])} />
                   ) : (
                     <>
-                      <Link href={enlaceFicha(lados[i], anio)}>{indice.organismos[lados[i]][0]}</Link>
+                      <Link href={enlaceFicha(lados[i], indice.organismos[lados[i]][0], anio)}>{indice.organismos[lados[i]][0]}</Link>
                       <button type="button" className={c.cambiar} onClick={() => ir(i ? [lados[0], undefined] : [undefined, lados[1]])}>
                         Cambiar<span className={e.oculto}> {indice.organismos[lados[i]][0]}</span>
                       </button>

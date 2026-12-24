@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { useState } from "react";
 import { useDatos, type Indice } from "./datos";
@@ -140,8 +142,8 @@ export function Postular() {
           <div>
             <h2>Antes de ofertar, mira los datos</h2>
             <ul>
-              <li><Link href="/?ver=compras">Quién compra lo que vendes</Link>, cuánto gasta y a qué empresas.</li>
-              <li><Link href="/?ver=licitaciones">Cuántos compiten</Link> por cada licitación.</li>
+              <li><Link href="/compras">Quién compra lo que vendes</Link>, cuánto gasta y a qué empresas.</li>
+              <li><Link href="/licitaciones">Cuántos compiten</Link> por cada licitación.</li>
               <li>Aquí solo ves compras ya hechas. Las oportunidades abiertas y las ofertas están en Mercado Público.</li>
             </ul>
           </div>

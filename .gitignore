@@ -52,3 +52,6 @@ Thumbs.db
 /salida/
 /envio/
 __pycache__/
+
+# simulador local de Cloudflare
+.wrangler/
