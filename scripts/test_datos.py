@@ -142,8 +142,9 @@ class PorAno(unittest.TestCase):
             for m in meses:
                 (c / t / f"{m}.zip").touch()
         fuera = {"chilecompra": {}, "tope": {}, "moneda": {}}
+        postulan = [("99", "nombre antiguo", *p) for p in (("7", True), ("9", False), (None, True), (None, False))]
         with mock.patch.object(prep, "leer_erroneas", lambda r: set()), mock.patch.object(prep, "ProcessPoolExecutor", HiloFalso), \
-                mock.patch.object(prep, "leer_mes", lambda oc, lic, e: (meses[oc.stem], [("99", "nombre antiguo", 6, "salud", "medicamentos", 2)], fuera, {"99": "hospital uno"})):
+                mock.patch.object(prep, "leer_mes", lambda oc, lic, e: (meses[oc.stem], [("99", "nombre antiguo", 6, "salud", "medicamentos", 2)], fuera, {"99": "hospital uno"}, postulan, {"7": "Razón Siete SpA", "9": "Nueve Ltda"})):
             prep.main(c, s)
         for nombre in ("catalogo.json", "anual", "nombres"):  # lo que cruza años queda como "previo"
             (c / "previo").mkdir(exist_ok=True)
@@ -172,12 +173,24 @@ class PorAno(unittest.TestCase):
             self.assertEqual([m["periodo"] for m in catalogo["meses"]], ["2015-03", "2026-01", "2026-02"])
             self.assertEqual([o[0] for o in catalogo["organismos"]], ["Hospital Uno", "Servicio Viejo"])
             self.assertEqual(leer("nombres/0.json"), {"0": "Empresa 7"})
-            self.assertEqual(leer("nombres/1.json"), {"1": "Empresa 8"})
+            self.assertEqual(leer("nombres/2.json"), {"2": "Empresa 8"})  # el 1 es de quien solo postuló
 
             # Volver a procesar un año reemplaza sus cifras, no las duplica, y saca lo que desapareció.
             leer = self.procesar(d, 2015, {"2015-03": [orden("D", 1, 7, 20)]})
             self.assertEqual(sum(f[-2] for f in leer("anual/global.json") if f[0] == 2015), 20)
             self.assertEqual(leer("anual/org/1.json"), [])
+
+    def test_postulantes_y_razon_social(self):
+        with tempfile.TemporaryDirectory() as d:
+            sin_nombre = (*orden("A", 1, 7, 10)[:10], "", 10)
+            leer = self.procesar(d, 2026, {"2026-01": [sin_nombre], "2026-02": [orden("B", 1, 8, 5)]})
+            self.assertEqual(leer("2026/empresas.json"), {"0": "Razón Siete SpA", "1": "Empresa 8"})
+            r = leer("2026/postula/org/0.json")
+            self.assertEqual(r["filas"], [[0, 2, 2], [2, 2, 0]])  # [empresa, postuló, ganó]
+            self.assertEqual((r["licitaciones"], r["empresas"], r["postulaciones"], r["personas"]), (2, 2, 8, [4, 2]))
+            self.assertEqual(r["nombres"], {"0": "Razón Siete SpA", "2": "Nueve Ltda"})
+            self.assertEqual(leer("2026/postula/global.json"), r)
+            self.assertEqual(leer("2026/postula/emp/2.json"), [[2, 0, 2, 0]])
 
     def test_borra_el_nombre_de_quien_ya_no_es_empresa(self):
         with tempfile.TemporaryDirectory() as d:
@@ -200,7 +213,7 @@ class PorAno(unittest.TestCase):
                 guardado.write_text(json.dumps({"0": nombre}), encoding="utf-8")
                 sin_nombre = (*orden("D", 1, 7, 10)[:10], "", 10)
                 leer = self.procesar(d, anio, {mes: [sin_nombre]})
-                self.assertEqual(leer("nombres/0.json"), {"0": ""})
+                self.assertEqual(leer("nombres/0.json"), {"0": "Razón Siete SpA"})
 
 
 class Ranking(unittest.TestCase):
@@ -254,6 +267,8 @@ class Privacidad(unittest.TestCase):
         self.assertEqual(nombre("Marco Antonio Apellidoraro", ""), "")
         self.assertEqual(nombre("Pérez y Soto Ltda.", "Casa Matriz"), "Pérez y Soto Ltda.")
         self.assertEqual(nombre("Laboratorio Vicente", "Casa Matriz"), "Laboratorio Vicente")
+        self.assertEqual(nombre("Fundacion Vicente", "Casa Matriz"), "Fundacion Vicente")
+        self.assertEqual(nombre("Xyz Vicente", "Casa Matriz"), "")  # el nombre conocido puede no ir primero
 
 
 if __name__ == "__main__":
