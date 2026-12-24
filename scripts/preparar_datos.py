@@ -49,7 +49,7 @@ INSTITUCION = re.compile(
     r"|restaurante?|restoran|panaderia|carniceria|supermercado|libreria|optica|funeraria|taller|buses|transporte|turismo|producciones"
     r"|productora|automotora|agrocomercial|administradora|inmobiliaria|jardin|hogar|vina|puerto|grupo)\b")
 CON_CONTACTO = re.compile(r"@|www|https?:|(\d\W*){6}")
-NOMBRE_DE_PERSONAS = re.compile(r"\b(sucesion|suc|comunidad|y otr[oa]s?)\b")
+NOMBRE_DE_PERSONAS = re.compile(r"\b(sucesion|suc|comunidad|y\s+otr[oa]s?)\b")
 GRUPOS = 256  # archivos en que se reparten las empresas
 # Compras más grandes que se listan de cada forma de compra: sin separarlas, las licitaciones
 # y tratos directos no dejarían ver ninguna Compra Ágil.
@@ -215,6 +215,20 @@ def leer(origen, tolerancia=0.0, clave=None):
         print(f"{origen}: {malas} filas dañadas de {total}, descartadas", flush=True)
 
 
+def sin_repetidos(rutas):
+    """Cambia por None los archivos con el mismo contenido que uno anterior: las licitaciones
+    publicadas como abril de 2014 son otra vez las de marzo."""
+    vistos, r = set(), []
+    for ruta in rutas:
+        with zipfile.ZipFile(ruta) as z:
+            huella = tuple((i.CRC, i.file_size) for i in z.infolist())
+        if huella in vistos:
+            print(f"{ruta}: repite un mes anterior, no se cuenta", flush=True)
+        r.append(None if huella in vistos else ruta)
+        vistos.add(huella)
+    return r
+
+
 def supera_tope(f, monto):
     m = re.search(r"-(L1|LE)\d\d$", f["CodigoLicitacion"])
     tope = TOPE_UTM["agil"] if f["EsCompraAgil"] == "Si" else TOPE_UTM[m[1]] if m else None
@@ -226,11 +240,17 @@ def moneda_equivocada(f):
             and numero(f["MontoTotalOC"]) >= UNIDADES_IMPOSIBLES)
 
 
+def clave_rut(rut):
+    return rut.strip().replace(".", "").lower()
+
+
 def leer_mes(ruta_oc, ruta_lic, erroneas):
     """Reduce un mes a una tupla por orden y una por licitación, con los nombres aún en texto.
     Entrega también el nombre de cada código de organismo (hasta 2014 las licitaciones usan otros),
-    una tupla por postulante de cada licitación y las razones sociales que traen las licitaciones."""
+    una tupla por postulante de cada licitación, las razones sociales que traen las licitaciones y el
+    código de proveedor de cada RUT de empresa."""
     ordenes, mayor, fuera, codigos = {}, {}, {"chilecompra": {}, "tope": {}, "moneda": {}}, {}
+    codigo_rut = {}
     for f in leer(ruta_oc):
         cod, linea = f["Codigo"], numero(f["totalLineaNeto"])
         codigos[f["CodigoOrganismoPublico"]] = plano(organismo(f["OrganismoPublico"]))
@@ -247,6 +267,8 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
             continue
         rubros = tuple(titulo("" if f[c] == "NA" else f[c]) or "Sin clasificar" for c in ("RubroN1", "RubroN2", "RubroN3"))
         empresa = es_empresa(f["RutSucursal"], f["NombreProveedor"])
+        if empresa:
+            codigo_rut[clave_rut(f["RutSucursal"])] = f["CodigoProveedor"]
         ordenes[cod] = (
             cod, int(f["FechaEnvio"][8:10]), organismo(f["OrganismoPublico"]),
             "Otros" if f["sector"] in ("", "NA") else f["sector"],
@@ -257,14 +279,18 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
 
     # Solo cuenta oferentes: los montos adjudicados del archivo traen valores imposibles.
     fichas, rubros, ofertas, razones = {}, defaultdict(dict), defaultdict(dict), {}
-    for f in leer(ruta_lic, 0.01, FORMATO_LIC):
+    for f in leer(ruta_lic, 0.01, FORMATO_LIC) if ruta_lic else ():
         if plano(f["Tipo de Adquisicion"]).startswith("licitacion publica"):
             cod = f["CodigoExterno"]
             fichas.setdefault(cod, f)
             rubros[cod][f["Codigoitem"]] = (plano(titulo(f["Rubro1"])), plano(titulo(f["Rubro2"])))
             # Quién postuló y si ganó al menos una línea. A las personas naturales no se las distingue.
-            prov, razon = f["CodigoProveedor"], f["RazonSocialProveedor"]
-            if es_empresa(f["RutProveedor"], razon):
+            # Marzo y abril de 2014 no traen código ni razón social: ahí se identifica por RUT y el año lo une a su código.
+            rut = clave_rut(f["RutProveedor"])
+            prov, razon = f.get("CodigoProveedor") or rut, f.get("RazonSocialProveedor", "")
+            if es_empresa(f["RutProveedor"], razon or f["NombreProveedor"]):
+                if prov != rut:
+                    codigo_rut[rut] = prov
                 if prov not in razones:
                     razones[prov] = "" if no_publicable(razon) else titulo(razon)
                 quien = (prov, True)
@@ -280,7 +306,7 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
         (fichas[cod]["CodigoOrganismo"], plano(organismo(fichas[cod]["NombreOrganismo"])), prov if empresa else None, gano)
         for cod, suyas in ofertas.items() if fichas[cod]["Estado"] == "Adjudicada" for (prov, empresa), gano in suyas.items()
     ]
-    return list(ordenes.values()), lics, fuera, codigos, postulaciones, razones
+    return list(ordenes.values()), lics, fuera, codigos, postulaciones, razones, codigo_rut
 
 
 def leer_erroneas(ruta):
@@ -393,15 +419,17 @@ def main(carpeta, destino):
         return listados
 
     fichas, top, top_org, top_emp, lics_anio, nombre_cod = [], [], defaultdict(list), defaultdict(list), Counter(), {}
+    codigo_rut = {}  # RUT de empresa: código de proveedor
     razones, postula = {}, defaultdict(lambda: [0, 0])  # (organismo, código de proveedor o None): [postuló, ganó]
     # Suma del año por [organismo, región, modo, empresa, rubro, n2, n3].
     anual = defaultdict(lambda: [0, 0])
     # Series [mes del 0 al 11, región, modo, rubro, n2, organismo, empresa, monto, cantidad]; -2: no se distingue.
     serie = {"global": [], "rubro": defaultdict(list), "org": defaultdict(list), "emp": defaultdict(list)}
+    licitaciones = sin_repetidos([carpeta / "lic" / f"{m}.zip" for m in meses])
     with ProcessPoolExecutor(max_workers=3) as grupo:
-        tareas = [grupo.submit(leer_mes, carpeta / "oc" / f"{m}.zip", carpeta / "lic" / f"{m}.zip", erroneas) for m in meses]
+        tareas = [grupo.submit(leer_mes, carpeta / "oc" / f"{m}.zip", lic, erroneas) for m, lic in zip(meses, licitaciones)]
         for tarea, mes in enumerate(meses):
-            crudas, lics, fuera, codigos, postulaciones, nuevas_razones = tareas[tarea].result()
+            crudas, lics, fuera, codigos, postulaciones, nuevas_razones, nuevos_rut = tareas[tarea].result()
             tareas[tarea] = None
             im = int(mes[5:]) - 1
             todas = []
@@ -430,6 +458,7 @@ def main(carpeta, destino):
                 for c, o, r, a, b, of in lics
             )
             lics_anio += conteo
+            codigo_rut |= nuevos_rut
             razones |= {k: v for k, v in nuevas_razones.items() if v or k not in razones}
             for c, o, prov, gano in postulaciones:
                 p = postula[orgs.pos.get(nombre_cod.get(c, o), -1), prov]
@@ -460,6 +489,14 @@ def main(carpeta, destino):
                 top_emp[k] = mayores(top_emp[k] + filas, TOP_EMP)
             print(f"{mes}: {len(todas)} órdenes, ${sum(o[10] for o in todas) / 1e9:,.1f} mil millones, {len(lics)} licitaciones adjudicadas,"
                   f" fuera: " + ", ".join(f"{k} {len(v)} (${sum(v.values()) / 1e9:,.1f} mil MM)" for k, v in fuera.items()), flush=True)
+
+    # Quien quedó identificado por su RUT pasa a su código, si algún mes del año lo trae.
+    for org, prov in [k for k in postula if k[1] in codigo_rut]:
+        postulo, gano = postula.pop((org, prov))
+        p = postula[org, codigo_rut[prov]]
+        p[0] += postulo
+        p[1] += gano
+        razones.setdefault(codigo_rut[prov], "")
 
     # Una empresa sin nombre utilizable en sus órdenes puede traerlo en las licitaciones.
     for clave, razon in razones.items():

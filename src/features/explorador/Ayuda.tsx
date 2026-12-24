@@ -53,6 +53,7 @@ export function Ayuda() {
               en salud, municipalidades y gobierno central, con menos de 1% de diferencia. En Obras Públicas el archivo trae
               cerca de la mitad, casi todo por la Dirección General de Obras Públicas.
             </p>
+            <p>Faltan las licitaciones de abril de 2014: el archivo oficial de ese mes repite las de marzo.</p>
           </div>
         </section>
       </main>
