@@ -45,11 +45,18 @@ export function Pie({ indice }: { indice: Indice | null }) {
         </div>
         <nav aria-label="Pie de página"><Enlaces /></nav>
         <div className={s.pieDatos}>
-          <p>Datos oficiales de <a href="https://datos-abiertos.chilecompra.cl/descargas">ChileCompra</a></p>
-          {hasta && <p>Actualizados al {hasta}</p>}
+          <h2>¿Qué datos son?</h2>
+          <p>
+            Órdenes de compra y licitaciones que municipalidades, hospitales, ministerios y otros organismos hacen
+            por Mercado Público, desde 2007. No incluyen sueldos ni subsidios.
+          </p>
+          <p>
+            Se obtienen de los <a href="https://datos-abiertos.chilecompra.cl/descargas">Datos Abiertos de ChileCompra</a>
+            {hasta && ` y están actualizados al ${hasta}`}.
+          </p>
         </div>
       </div>
-      <p className={s.pieFinal}>Sitio independiente, sin relación con ChileCompra ni con el Estado. No mostramos nombres de personas naturales.</p>
+      <p className={s.pieFinal}>Sitio independiente, sin relación con ChileCompra ni con el Estado.</p>
     </footer>
   );
 }

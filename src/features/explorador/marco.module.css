@@ -19,12 +19,13 @@
 .desplegado a[aria-current] { background: var(--sol); }
 
 .pie { margin-top: 32px; padding: 56px max(20px, calc((100% - 1160px) / 2)) 28px; background: var(--tinta); color: #fff; }
-.pieCuerpo { display: grid; grid-template-columns: 1.6fr 1fr 1.2fr; gap: 40px; }
+.pieCuerpo { display: grid; grid-template-columns: 1.3fr 0.8fr 1.6fr; gap: 40px; }
 .pieMarca { margin-bottom: 6px; font: 700 28px/1.1 var(--f-titulo), system-ui, sans-serif; letter-spacing: -0.02em; }
 .pieCuerpo > div:first-child p + p { max-width: 28ch; color: #c9d1ee; }
 .pie nav a { display: inline-flex; align-items: center; min-height: 36px; color: #fff; text-decoration: none; }
 .pie a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.pieDatos { display: grid; align-content: start; gap: 6px; padding: 6px 0; color: #c9d1ee; }
+.pieDatos { display: grid; align-content: start; gap: 10px; padding: 6px 0; color: #c9d1ee; }
+.pieDatos h2 { color: #fff; font-size: 18px; font-weight: 600; }
 .pieDatos a { color: var(--sol); font-weight: 600; }
 .pieFinal { margin-top: 40px; padding-top: 20px; border-top: 1px solid rgb(255 255 255 / 0.18); color: #c9d1ee; font-size: 15px; }
 
