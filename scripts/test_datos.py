@@ -179,6 +179,16 @@ class PorAno(unittest.TestCase):
             self.assertEqual(sum(f[-2] for f in leer("anual/global.json") if f[0] == 2015), 20)
             self.assertEqual(leer("anual/org/1.json"), [])
 
+    def test_borra_el_nombre_de_quien_ya_no_es_empresa(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.procesar(d, 2015, {"2015-03": [orden("D", 1, 7, 10)]})
+            leer = self.procesar(d, 2026, {"2026-01": [orden("A", 1, 7, 10)]})
+            leer = self.procesar(d, 2026, {"2026-01": [orden("A", 1, None, 10)]})
+            self.assertEqual(leer("nombres/0.json"), {"0": "Empresa 7"})  # aún vale en 2015
+            leer = self.procesar(d, 2015, {"2015-03": [orden("D", 1, None, 10)]})
+            self.assertEqual(leer("nombres/0.json"), {})
+            self.assertEqual(leer("2015/empresas.json"), {})
+
 
 class Ranking(unittest.TestCase):
     def test_guarda_las_mayores_de_cada_forma(self):

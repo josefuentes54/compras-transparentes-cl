@@ -404,6 +404,10 @@ def main(carpeta, destino):
         viejos = leer_json(previo / "nombres" / f"{g}.json") or {}
         propios = {str(k): provs.valores[k] for k in ventas if k % GRUPOS == g}
         unidos = {**viejos, **propios} if reciente else {**propios, **viejos}
+        # Solo quedan los que tienen ventas en algún año ya con las reglas de hoy: si un proveedor
+        # deja de contar como empresa, su nombre se va al reprocesar sus años.
+        vigentes = {str(f[6]) for f in leer_json(destino / "anual" / "emp" / f"{g}.json") or []}
+        unidos = {k: v for k, v in unidos.items() if k in vigentes}
         guardar(f"nombres/{g}.json", dict(sorted(unidos.items(), key=lambda x: int(x[0]))))
     version = f"{datetime.now(timezone.utc):%Y%m%d%H%M}"
     guardar("catalogo.json", {
