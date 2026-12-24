@@ -6,9 +6,10 @@ import {
   anioVigente, entero, leerPeriodo, pesos, porcentaje, resumir, SIN_NOMBRE, useDatos, useVarios,
   type DetalleAnual, type FilaCubo, type FilaSerie, type Indice, type Suma,
 } from "./datos";
-import { abrir, enlace, enlaceFicha } from "./filtros";
+import { abrir, enlace, enlaceComparar, enlaceFicha } from "./filtros";
 import { CAPAS, COLORES } from "./Formas";
 import { FORMAS_EXPLICADAS, Termino } from "./Glosario";
+import { habitantesDe, PorHabitante } from "./Habitantes";
 import { Aviso, Cabecera, Pie } from "./Marco";
 import { PanelPostulantes } from "./Postulantes";
 import e from "./explorador.module.css";
@@ -91,6 +92,7 @@ function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number
           <a className={s.boton} target="_blank" rel="noopener noreferrer"
             href={`https://wa.me/?text=${encodeURIComponent(`Mira en qué compra ${nombre}: ${direccion}`)}`}>Compartir por WhatsApp</a>
           <Link className={s.secundario} href={enlace({ org }, String(anio))}>Ver todas sus compras</Link>
+          <Link className={s.secundario} href={enlaceComparar(org, undefined, anio)}>Comparar con otro</Link>
         </div>
       </div>
 
@@ -99,6 +101,8 @@ function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number
         <p className={s.texto}>Elige un año para ver su ficha. Son pesos de cada año, sin ajustar por inflación.</p>
         <Columnas elegido={anio} alElegir={irA} items={anios.map((a) => ({ anio: a, valor: porAnio.get(a)!, texto: pesos(porAnio.get(a)!) }))} />
       </section>
+
+      {habitantesDe(org, anio) && <PorHabitante indice={indice} org={org} anio={anio} hasta={hasta} />}
 
       {error ? <Aviso error /> : !r ? <Aviso error={false} /> : (
         <>
@@ -140,7 +144,7 @@ function Columnas({ items, elegido, alElegir, max }: { items: Columna[]; elegido
 }
 
 /** Las empresas a las que más se les compró. Las personas naturales van juntas en el archivo y no compiten por un lugar. */
-function mayoresEmpresas(filas: FilaCubo[]) {
+export function mayoresEmpresas(filas: FilaCubo[]) {
   const suma = new Map<number, number>();
   let total = 0;
   for (const f of filas) {

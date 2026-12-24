@@ -85,7 +85,7 @@ export function Inicio() {
             <ol>
               <li><strong>Busca un nombre</strong> Tu municipalidad, un hospital, una empresa o un tema, como «medicamentos».</li>
               <li><strong>Mira su ficha</strong> Un resumen de cuánto compra, en qué y a quién. Toca lo que te interese para ver el detalle.</li>
-              <li><strong>Compártela</strong> Cada ficha tiene su propio enlace, listo para enviar por WhatsApp.</li>
+              <li><strong>Compárala y compártela</strong> <span><Link href="/?comparar=">Ponla al lado de otra</Link>, o envía su enlace por WhatsApp.</span></li>
             </ol>
             <p>
               Son datos oficiales de ChileCompra desde 2007, y se actualizan cada día.{" "}

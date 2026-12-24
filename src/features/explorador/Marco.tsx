@@ -3,17 +3,18 @@ import { entero, leerPeriodo, type Indice } from "./datos";
 import s from "./marco.module.css";
 
 const SECCIONES = [
-  ["compras", "Compras"],
-  ["licitaciones", "Licitaciones"],
-  ["graficos", "Gráficos"],
-  ["ayuda", "Cómo leer los datos"],
+  ["compras", "Compras", "/?ver=compras"],
+  ["licitaciones", "Licitaciones", "/?ver=licitaciones"],
+  ["comparar", "Comparar", "/?comparar="],
+  ["graficos", "Gráficos", "/?ver=graficos"],
+  ["ayuda", "Cómo leer los datos", "/?ver=ayuda"],
 ] as const;
 export type Seccion = (typeof SECCIONES)[number][0];
 
 const Enlaces = ({ activa }: { activa?: Seccion }) => (
   <ul>
-    {SECCIONES.map(([clave, nombre]) => (
-      <li key={clave}><Link href={`/?ver=${clave}`} aria-current={clave === activa ? "page" : undefined}>{nombre}</Link></li>
+    {SECCIONES.map(([clave, nombre, href]) => (
+      <li key={clave}><Link href={href} aria-current={clave === activa ? "page" : undefined}>{nombre}</Link></li>
     ))}
   </ul>
 );

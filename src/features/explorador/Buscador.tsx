@@ -11,9 +11,12 @@ type Props = {
   /** Texto con que parte; si viene, el buscador se abre solo. */
   inicial?: string;
   alEnfocar?: () => void;
+  /** Busca solo en esta lista. */
+  solo?: Dimension;
+  etiqueta?: string;
 };
 
-export function Buscador({ indice, empresas, alElegir, inicial = "", alEnfocar }: Props) {
+export function Buscador({ indice, empresas, alElegir, inicial = "", alEnfocar, solo, etiqueta }: Props) {
   const [q, setQ] = useState(inicial);
   const [abierto, setAbierto] = useState(inicial !== "");
   const [activo, setActivo] = useState(0);
@@ -29,8 +32,8 @@ export function Buscador({ indice, empresas, alElegir, inicial = "", alEnfocar }
       ...crear("region", "Región", indice.regiones),
       ...crear("org", "Organismo", indice.organismos.map((o) => o[0])),
       ...Object.entries(empresas ?? {}).map(([id, nombre]) => opcion("emp", "Empresa", nombre, Number(id))),
-    ].filter((o) => o.nombre);
-  }, [indice, empresas]);
+    ].filter((o) => o.nombre && (!solo || o.dim === solo));
+  }, [indice, empresas, solo]);
 
   const palabras = sinTildes(q).split(/\s+/).filter(Boolean);
   const largo = palabras.join("").length;
@@ -60,11 +63,11 @@ export function Buscador({ indice, empresas, alElegir, inicial = "", alEnfocar }
       <input
         type="search"
         role="combobox"
-        aria-label="Buscar organismo, empresa, rubro o región"
+        aria-label={etiqueta ?? "Buscar organismo, empresa, rubro o región"}
         aria-expanded={visible}
         aria-controls={idLista}
         aria-activedescendant={visible && resultados[activo] ? `${idLista}-${activo}` : undefined}
-        placeholder="Busca tu municipalidad, un hospital, una empresa…"
+        placeholder={etiqueta ?? "Busca tu municipalidad, un hospital, una empresa…"}
         autoComplete="off"
         value={q}
         onChange={(e) => {
