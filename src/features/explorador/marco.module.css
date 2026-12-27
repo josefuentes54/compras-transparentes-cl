@@ -4,7 +4,8 @@
   padding: 12px max(20px, calc((100% - 1160px) / 2));
   background: var(--tinta);
 }
-.marca { color: #fff; font: 700 18px var(--f-titulo), system-ui, sans-serif; text-decoration: none; white-space: nowrap; }
+.marca { gap: 10px; color: #fff; font: 700 18px var(--f-titulo), system-ui, sans-serif; text-decoration: none; white-space: nowrap; }
+.marca svg { flex: none; width: 30px; height: 30px; }
 .barra { margin-left: auto; }
 .barra ul { display: flex; gap: 4px; }
 .cabecera a { min-height: 44px; display: flex; align-items: center; }
@@ -41,7 +42,7 @@
   .cabecera > div { flex-basis: 100%; max-width: none; order: 5; }
 }
 @media (max-width: 960px) {
-  .cabecera { flex-wrap: wrap; padding: 10px 16px; }
+  .cabecera { flex-wrap: wrap; column-gap: 8px; padding: 10px 16px; }
   .barra { display: none; }
   .menu { display: block; }
 }
@@ -49,6 +50,15 @@
   .pie { padding: 40px 20px 24px; }
   .pieCuerpo { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .pie nav a { min-height: 44px; }
+}
+
+/* Logo, nombre y botón Menú en una sola línea; en los celulares más angostos el nombre se parte en dos. */
+@media (max-width: 400px) {
+  .marca { gap: 8px; font-size: 17px; }
+  .marca svg { width: 28px; height: 28px; }
+}
+@media (max-width: 350px) {
+  .marca { width: min-content; line-height: 1.1; white-space: normal; }
 }
 
 /* Tapa la portada mientras un enlace antiguo llega a su dirección nueva. */

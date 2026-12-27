@@ -21,11 +21,19 @@ const Enlaces = ({ activa }: { activa?: Seccion }) => (
   </ul>
 );
 
+/** La C de Compras, que también es una lupa. El mismo dibujo que `src/app/icon.svg`. */
+const Logo = () => (
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="7" fill="var(--sol)" />
+    <path d="M20.6 8.6A8.8 8.8 0 1 0 20.6 19.4L26.6 26" fill="none" stroke="var(--tinta)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 /** Barra de arriba, igual en todas las páginas. `children`: el buscador, donde haga falta. */
 export function Cabecera({ activa, children }: { activa?: Seccion; children?: React.ReactNode }) {
   return (
     <header className={s.cabecera} data-buscador={children ? true : undefined}>
-      <Link href="/" className={s.marca}>Compras Transparentes</Link>
+      <Link href="/" className={s.marca}><Logo />Compras Transparentes</Link>
       <nav className={s.barra} aria-label="Secciones"><Enlaces activa={activa} /></nav>
       <button type="button" className={s.menu} popoverTarget="menu">Menú</button>
       <nav popover="auto" id="menu" className={s.desplegado} aria-label="Secciones"
