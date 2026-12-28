@@ -45,6 +45,13 @@ export function Cabecera({ activa, children }: { activa?: Seccion; children?: Re
   );
 }
 
+/** Día en que se actualizaron los datos, en hora de Chile. `version` es AAAAMMDDHHMM en UTC. */
+function diaDeActualizacion({ version: v }: Indice): string {
+  const [anio, mes, dia, hora, minuto] = [v.slice(0, 4), v.slice(4, 6), v.slice(6, 8), v.slice(8, 10), v.slice(10, 12)].map(Number);
+  return new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" })
+    .format(Date.UTC(anio, mes - 1, dia, hora, minuto));
+}
+
 export function Pie({ indice }: { indice: Indice | null }) {
   const hasta = indice && leerPeriodo(indice.meses, indice.meses[indice.meses.length - 1].periodo.slice(0, 4)).hasta;
   return (
@@ -63,8 +70,8 @@ export function Pie({ indice }: { indice: Indice | null }) {
             por Mercado Público, desde 2007. No incluyen sueldos ni subsidios.
           </p>
           <p>
-            Se obtienen de los <a href="https://datos-abiertos.chilecompra.cl/descargas">Datos Abiertos de ChileCompra</a>
-            {hasta && ` y están actualizados al ${hasta}`}.
+            Se obtienen de los <a href="https://datos-abiertos.chilecompra.cl/descargas">Datos Abiertos de ChileCompra</a> y se actualizan solos todos los días.
+            {indice && hasta && ` Última actualización: ${diaDeActualizacion(indice)}, con las compras que ChileCompra ha publicado hasta el ${hasta}.`}
           </p>
         </div>
       </div>
