@@ -349,6 +349,19 @@ def proyectar(filas, *cats):
     return [[*k, *v] for k, v in sorted(acum.items())]
 
 
+def resumen_del_anio(filas, ordenes, nombres):
+    """Lo que muestra /compras sin filtros, para no bajar el cubo completo. Fila: [organismo, región, modo, empresa, rubro, ...]"""
+    sumas = {dim: proyectar(filas, i) for i, dim in enumerate(("org", "region", "modo", "emp", "categoria"))}
+    empresas = {f[0] for f in sumas["emp"]} | {o[9] for o in ordenes}
+    return {**sumas, "nombres": {e: nombres(e) for e in sorted(empresas) if e >= 0}}
+
+
+def resumen_de_graficos(filas):
+    """Lo que muestra /graficos. Fila: [año, región, modo, rubro, ...]. Las regiones, solo de los dos últimos años."""
+    ultimo = max(f[0] for f in filas)
+    return {"formas": proyectar(filas, 0, 2), "regiones": proyectar((f for f in filas if f[0] >= ultimo - 1), 0, 1, 3)}
+
+
 def mayores(ordenes, n):
     """Las n órdenes más grandes de cada forma de compra, todas de mayor a menor."""
     vistas, r = Counter(), []
@@ -514,6 +527,7 @@ def main(carpeta, destino):
     juntas = [f if f[3] in visibles else [*f[:3], OTRAS_EMPRESAS, *f[4:]] for f in total]
     guardar(f"{anio}/cubo.json", proyectar(juntas, 0, 1, 2, 3, 4))
     guardar(f"{anio}/mayores.json", top)
+    guardar(f"{anio}/resumen.json", resumen_del_anio(juntas, top, provs.valores.__getitem__))
     guardar(f"{anio}/licitaciones.json", [[*k, v] for k, v in sorted(lics_anio.items())])
     por_rubro = agrupar(total, lambda f: f[4])
     por_org = agrupar(total, lambda f: f[0])
@@ -543,6 +557,9 @@ def main(carpeta, destino):
             otras = [f for f in leer_json(previo / ruta / f"{k}.json") or [] if f[0] != int(anio)]
             propias = grupos.get(k if tipo == "global" else int(k), [])
             guardar(f"{ruta}/{k}.json", sorted(otras + [[int(anio), *f] for f in propias]))
+
+    # En su propia carpeta: los .json sueltos de anual/ son series, y arriba se recorren como tales.
+    guardar("anual/resumen/graficos.json", resumen_de_graficos(leer_json(destino / "anual" / "global.json")))
 
     # Manda el nombre del año más reciente en que aparece cada uno.
     catalogo = leer_json(previo / "catalogo.json") or {"meses": [], "rubros": [], "organismos": [], "versiones": {}}
