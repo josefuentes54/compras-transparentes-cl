@@ -33,6 +33,10 @@ cd compras-transparentes-cl
 npm install
 ```
 
+`npm run dev` abre la página en [http://localhost:3000](http://localhost:3000) con los datos ya publicados.
+
+### Con tus propios datos
+
 Los datos no vienen en el repositorio. Se preparan por año, desde 2007. Para bajar los meses de 2026 (unos 100 MB cada uno):
 
 ```bash
@@ -52,10 +56,10 @@ En el origen, los meses de un dígito van sin cero (`2026-1.zip`); en tu carpeta
 
 ```bash
 python scripts/preparar_datos.py datos public/data
-npm run dev
+DATOS=local npm run dev
 ```
 
-Abre [http://localhost:3000](http://localhost:3000).
+En PowerShell, la última línea es `$env:DATOS = "local"; npm run dev`.
 
 La carpeta debe tener meses de un solo año. Para sumar otro, copia `catalogo.json`, `anual/` y `nombres/` de `public/data` a `datos/previo/`, cambia los archivos de `oc/` y `lic/` y vuelve a correrlo.
 
