@@ -17,3 +17,17 @@ export const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, ""
 /** "69-municipalidad-de-puente-alto": manda el número; el nombre es para quien lee la dirección. */
 export const claveFicha = (org: number, nombre: string) =>
   [org, ...sinTildes(nombre).split(/[^a-z0-9]+/).filter(Boolean)].join("-");
+
+/** Sectores de ChileCompra, en el orden y con el nombre con que se muestran. */
+const SECTORES: Record<string, string> = {
+  Municipalidades: "Municipalidades",
+  Salud: "Salud",
+  "Gob. Central, Universidades": "Gobierno central y universidades",
+  "Obras Públicas": "Obras públicas y vivienda",
+  FFAA: "Fuerzas Armadas y de Orden",
+  "Legislativo y judicial": "Legislativo y judicial",
+};
+const OTROS = "Otros organismos";
+export const NOMBRES_SECTORES = [...Object.values(SECTORES), OTROS];
+export const nombreSector = (sector: string) => SECTORES[sector] ?? OTROS;
+export const claveSector = (nombre: string) => sinTildes(nombre).replaceAll(" ", "-");

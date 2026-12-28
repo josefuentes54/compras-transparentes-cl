@@ -49,6 +49,7 @@ export function Inicio() {
             <p className={s.ejemplos}>
               <span>Por ejemplo:</span>
               {EJEMPLOS.map(([org, nombre, oficial]) => <Link key={org} href={enlaceFicha(org, oficial ?? nombre)}>{nombre}</Link>)}
+              <Link href="/organismos" prefetch={false}>Ver todos los organismos</Link>
             </p>
           </div>
           <Ritmo indice={indice} />

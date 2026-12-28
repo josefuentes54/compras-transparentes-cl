@@ -29,24 +29,25 @@ export function PorHabitante({ indice, org, anio, hasta }: { indice: Indice; org
       .sort((a, b) => Math.abs(HABITANTES[a] - propios) - Math.abs(HABITANTES[b] - propios));
     return [org, ...otras.slice(0, PARECIDAS)];
   }, [org, propios]);
-  const { dato } = useVarios<FilaSerie[]>(grupo.map((o) => `anual/org/${o}.json`));
-  if (!dato) return null;
+  const { dato, error } = useVarios<FilaSerie[]>(grupo.map((o) => `anual/org/${o}.json`));
+  if (error) return null;
 
   const items = grupo.map((o, i) => {
-    const monto = (dato[i] ?? []).reduce((a, f) => (f[0] === anio ? a + f[7] : a), 0);
+    const monto = (dato?.[i] ?? []).reduce((a, f) => (f[0] === anio ? a + f[7] : a), 0);
     return { id: o, nombre: `${comuna(indice.organismos[o][0])} (${entero(HABITANTES[o])} habitantes)`, monto: monto / HABITANTES[o], ordenes: 0 };
-  }).filter((i) => i.monto > 0).sort((a, b) => b.monto - a.monto);
+    // Mientras cargan se muestran sin su cifra: así el resto de la ficha no se corre al llegar.
+  }).filter((i) => !dato || i.monto > 0).sort((a, b) => b.monto - a.monto);
   const propio = items.find((i) => i.id === org);
   if (!propio) return null;
 
   return (
-    <section className={s.bloque}>
-      <h2>{pesos(Math.round(propio.monto))} por habitante</h2>
+    <section className={s.bloque} aria-busy={!dato}>
+      <h2>{dato ? pesos(Math.round(propio.monto)) : "…"} por habitante</h2>
       <p className={s.texto}>
         Lo que compró en {anio}{hasta && `, hasta el ${hasta}`}, repartido entre quienes viven en la comuna. Abajo, las
         comunas con población más parecida: toca una para compararlas.
       </p>
-      <Barras items={items} total={0} elegido={org} valor={(v) => pesos(Math.round(v))}
+      <Barras items={items} total={0} elegido={org} valor={(v) => (dato ? pesos(Math.round(v)) : "…")}
         alElegir={(o) => {
           if (o === org) return;
           router.push(enlaceComparar(org, o, anio));

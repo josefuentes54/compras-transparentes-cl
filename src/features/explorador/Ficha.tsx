@@ -15,6 +15,7 @@ import { FORMAS_EXPLICADAS, Termino } from "./Glosario";
 import { habitantesDe, PorHabitante } from "./Habitantes";
 import { Aviso, Cabecera, Pie } from "./Marco";
 import { PanelPostulantes } from "./Postulantes";
+import { claveSector, nombreSector } from "./texto";
 import { useAbrir } from "./useAbrir";
 import e from "./explorador.module.css";
 import s from "./inicio.module.css";
@@ -37,7 +38,7 @@ type Props = {
   /** Año pedido en la dirección. */
   pedido: string | null;
   /** Lo que ya se sabe del organismo al armar la página: se ve mientras llegan los datos, y es lo que lee un buscador. */
-  previa?: { nombre: string; texto: string };
+  previa?: { nombre: string; sector: string; texto: string };
 };
 
 /** La ficha con el año que pide la dirección. */
@@ -62,7 +63,7 @@ export function Ficha({ org, pedido, previa }: Props) {
       <main className={s.cuerpo}>
         {!indice || !serie.dato ? (
           <>
-            {previa && !falla && <div className={s.titular}><h1>{previa.nombre}</h1><p>{previa.texto}</p></div>}
+            {previa && !falla && <div className={s.titular}><Sector nombre={previa.sector} /><h1>{previa.nombre}</h1><p>{previa.texto}</p></div>}
             <Aviso error={falla} />
           </>
         )
@@ -78,6 +79,10 @@ export function Ficha({ org, pedido, previa }: Props) {
   );
 }
 
+const Sector = ({ nombre }: { nombre: string }) => (
+  <p className={s.sector}><Link href={`/organismos#${claveSector(nombre)}`} prefetch={false}>{nombre}</Link></p>
+);
+
 function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number; serie: FilaSerie[]; pedido: string | null }) {
   const [nombre, sector] = indice.organismos[org];
   const porAnio = useMemo(() => {
@@ -88,6 +93,7 @@ function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number
   const anios = [...porAnio.keys()].sort((a, b) => a - b);
   const preferido = [Number(pedido), anioVigente(indice.meses)].find((a) => porAnio.has(a));
   const anio = preferido ?? anios[anios.length - 1];
+  const ordenes = serie.reduce((a, f) => (f[0] === anio ? a + f[8] : a), 0);
   const { hasta } = leerPeriodo(indice.meses, String(anio));
   const { dato, error } = useDatos<DetalleAnual>(`${anio}/org/${org}.json`, ANUAL_VACIO);
   const r = useMemo(() => (dato ? resumir(dato.filas, {}) : null), [dato]);
@@ -97,11 +103,11 @@ function Contenido({ indice, org, serie, pedido }: { indice: Indice; org: number
   return (
     <>
       <div className={s.titular}>
-        {sector !== "Otros" && sector !== "SINDATO" && <p className={s.sector}>{sector}</p>}
+        <Sector nombre={nombreSector(sector)} />
         <h1>{nombre}</h1>
         <p>
           {hasta ? `En ${anio}, hasta el ${hasta},` : `En ${anio}`} compró <strong>{pesos(porAnio.get(anio)!)}</strong>
-          {r && ` en ${entero(r.total.ordenes)} ${r.total.ordenes === 1 ? "orden" : "órdenes"} de compra`}.
+          {` en ${entero(ordenes)} ${ordenes === 1 ? "orden" : "órdenes"} de compra`}.
         </p>
         {INCOMPLETOS.includes(org) && (
           <p>Ojo: ChileCompra informa montos bastante mayores para este organismo que los que trae su archivo de datos abiertos. <Link href="/ayuda">Más detalles</Link></p>

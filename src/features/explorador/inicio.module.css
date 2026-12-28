@@ -49,6 +49,7 @@
 .titular > p { max-width: 58ch; margin-top: 16px; font-size: clamp(18px, 2vw, 22px); color: var(--tinta-2); }
 .titular strong { color: var(--tinta); background: linear-gradient(transparent 62%, var(--sol) 62%, var(--sol) 92%, transparent 92%); }
 .titular .sector { margin: 0 0 8px; font-size: 17px; font-weight: 600; color: var(--azul); }
+.sector a { display: inline-flex; align-items: center; min-height: 32px; color: inherit; text-underline-offset: 4px; }
 .leer p + p { margin-top: 12px; }
 .leer p + h2 { margin-top: 28px; }
 .acciones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }

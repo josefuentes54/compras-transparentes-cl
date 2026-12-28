@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { irSiSePidio, porcentaje, type FilaSerie, type Indice } from "./datos";
+import { irSiSePidio, porcentaje, type Indice, type ResumenGraficos } from "./datos";
 import { FORMAS_EXPLICADAS, Termino } from "./Glosario";
 import s from "./inicio.module.css";
 
@@ -19,12 +19,12 @@ const cabe = (x: number) => x >= 22 && x <= 78;
 type Anio = { anio: number; parte: number[] };
 
 /** Peso de cada forma de compra por año, sin los años en que el archivo casi no la informa. */
-function porForma(filas: FilaSerie[], modos: number): Anio[] {
+function porForma(filas: ResumenGraficos["formas"], modos: number): Anio[] {
   const sumas = new Map<number, number[]>();
   for (const f of filas) {
     let a = sumas.get(f[0]);
     if (!a) sumas.set(f[0], (a = Array(modos).fill(0)));
-    a[f[2]] += f[7];
+    a[f[1]] += f[2];
   }
   return [...sumas]
     .sort((a, b) => a[0] - b[0])
@@ -32,7 +32,7 @@ function porForma(filas: FilaSerie[], modos: number): Anio[] {
     .filter((a) => a.parte[SIN_INFORMACION] < 0.1);
 }
 
-export function Formas({ indice, filas, anio }: { indice: Indice; filas: FilaSerie[]; anio: number }) {
+export function Formas({ indice, filas, anio }: { indice: Indice; filas: ResumenGraficos["formas"]; anio: number }) {
   const datos = porForma(filas, indice.modos.length);
   const ultimo = datos.findIndex((d) => d.anio === anio);
   const [elegido, setElegido] = useState(ultimo);

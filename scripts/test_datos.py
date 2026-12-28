@@ -193,6 +193,31 @@ class PorAno(unittest.TestCase):
             self.assertEqual(leer("2026/postula/global.json"), r)
             self.assertEqual(leer("2026/postula/emp/2.json"), [[2, 0, 2, 0]])
 
+    def test_los_resumenes_suman_lo_mismo_que_el_detalle(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.procesar(d, 2024, {"2024-05": [orden("Z", 1, 8, 7)]})
+            self.procesar(d, 2025, {"2025-05": [orden("Y", 1, 7, 20, mod=1)]})
+            leer = self.procesar(d, 2026, {
+                "2026-01": [orden("A", 5, 7, 100), orden("B", 6, None, 50)],
+                "2026-02": [orden("C", 12, 8, 300, org="Hospital Dos", mod=2)],
+            })
+            r, detalle = leer("2026/resumen.json"), leer("2026/cubo.json")
+            for i, dim in enumerate(("org", "region", "modo", "emp", "categoria")):
+                esperado = {}
+                for f in detalle:
+                    monto, cantidad = esperado.get(f[i], (0, 0))
+                    esperado[f[i]] = (monto + f[-2], cantidad + f[-1])
+                self.assertEqual({k: (m, n) for k, m, n in r[dim]}, esperado)
+                self.assertEqual(sum(f[1] for f in r[dim]), 450)
+            nombres = leer("2026/empresas.json")
+            self.assertEqual(r["nombres"], {str(f[0]): nombres[str(f[0])] for f in r["emp"] if f[0] >= 0})
+
+            g, anual = leer("anual/resumen/graficos.json"), leer("anual/global.json")
+            self.assertEqual(sum(f[-2] for f in g["formas"]), sum(f[-2] for f in anual))
+            self.assertEqual({(f[0], f[1]) for f in g["formas"]}, {(f[0], f[2]) for f in anual})
+            self.assertEqual({f[0] for f in g["regiones"]}, {2025, 2026})
+            self.assertEqual(sum(f[-2] for f in g["regiones"]), 470)
+
     def test_une_por_rut_a_quien_viene_sin_codigo(self):
         with tempfile.TemporaryDirectory() as d:
             postulan = [("7", True), ("76-1", False), ("77-2", True)]  # el 77-2 no aparece con código en todo el año

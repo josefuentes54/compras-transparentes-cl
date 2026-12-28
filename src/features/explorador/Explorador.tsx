@@ -8,16 +8,15 @@ import { Buscador } from "./Buscador";
 import { Controles } from "./Controles";
 import { Evolucion } from "./Evolucion";
 import { aplicar, enlaceFicha, leerFiltros } from "./filtros";
-import { Aviso, Cabecera, Pie } from "./Marco";
+import { Cabecera, Pie } from "./Marco";
 import { Mosaico, type Item } from "./Mosaico";
 import { LicitacionesDeEmpresa } from "./Postulantes";
 import {
-  anioVigente, competencia, DIMENSIONES, entero, filtrarOrdenes, irSiSePidio, leerPeriodo, nombreMes, nombrePeriodo, pesos, porcentaje, resumir, SIN_NOMBRE, useDatos,
+  anioVigente, competencia, conFiltros, desdeResumen, DIMENSIONES, entero, filtrarOrdenes, irSiSePidio, leerPeriodo, nombreMes, nombrePeriodo, pesos, porcentaje, resumir, SIN_NOMBRE, sumarMeses, useDatos,
   type DetalleAnual, type DetalleRubro, type Dimension, type FilaCubo, type FilaLicitacion, type Filtros, type Indice,
-  type Orden, type Periodo, type Suma,
+  type Orden, type Periodo, type ResumenAnual, type Suma,
 } from "./datos";
 import s from "./explorador.module.css";
-import inicio from "./inicio.module.css";
 
 const LICITACION_PUBLICA = 0;
 const TRATO_DIRECTO = 1;
@@ -26,6 +25,8 @@ const OTRAS_EMPRESAS = -3;
 const RUBRO_VACIO: DetalleRubro = { n2: {}, n3: {}, filas: [] };
 const ANUAL_VACIO: DetalleAnual = { filas: [], mayores: [] };
 const SIN_ORDENES: Orden[] = [];
+/** Años que no se han vuelto a procesar desde que existe el resumen: se usa el cubo completo. */
+const SIN_RESUMEN: ResumenAnual = { org: [], region: [], modo: [], emp: [], categoria: [], nombres: {} };
 const URL_ORDEN = "https://www.mercadopublico.cl/PurchaseOrder/Modules/PO/DetailsPurchaseOrder.aspx?codigoOC=";
 
 /** Archivo del año de un organismo o empresa: el del año completo junta a las empresas chicas. */
@@ -38,21 +39,26 @@ function rutaAnual(p: Periodo, f: Filtros, grupos: number): string | null {
 const ordenar = (g: Map<number, Suma>, nombre: (id: number) => string): Item[] =>
   [...g].map(([id, v]) => ({ id, nombre: nombre(id), ...v })).sort((a, b) => b.monto - a.monto);
 
-/** Lo que se ve, y lo que lee un buscador, mientras llegan los datos. */
-export function PortadaCompras() {
-  return (
-    <div className={`${s.raiz} ${inicio.inicio}`}>
-      <Cabecera activa="compras" />
-      <main className={inicio.cuerpo}>
-        <div className={inicio.titular}>
-          <h1>En qué compra el Estado</h1>
-          <p>Las compras públicas de Chile desde 2007 por rubro, región, organismo y empresa, con los datos oficiales de ChileCompra.</p>
-        </div>
-        <Aviso error={false} />
-      </main>
-    </div>
-  );
-}
+/**
+ * Lo que se ve, y lo que lee un buscador, mientras llegan los datos. Ocupa los mismos lugares que la
+ * página lista. Es una función y no un componente para que el buscador conserve lo escrito al llegar el índice.
+ */
+const portada = () => (
+  <div className={s.raiz}>
+    <Cabecera activa="compras"><Buscador indice={null} empresas={null} alElegir={() => {}} /></Cabecera>
+    <main className={s.contenido}>
+      <section className={s.portada}>
+        <h1>En qué compra el Estado</h1>
+        <div className={s.controles}><div className={s.reservaControles} /></div>
+        <p className={s.bajada}>Las compras públicas de Chile desde 2007 por rubro, región, organismo y empresa, con los datos oficiales de ChileCompra.</p>
+        <p className={`${s.filtros} ${s.pista}`} role="status">Cargando las compras del Estado…</p>
+      </section>
+      <div className={`${s.panel} ${s.evolucion} ${s.reservaEvolucion}`} />
+      <div className={s.reserva} />
+    </main>
+  </div>
+);
+export const PortadaCompras = portada;
 
 export function Explorador() {
   const params = useSearchParams();
@@ -63,18 +69,29 @@ export function Explorador() {
   const grupos = indice.dato?.grupos ?? 1;
   const conRubro = filtros.rubro !== undefined;
   const rutaPropia = periodo && !conRubro ? rutaAnual(periodo, filtros, grupos) : null;
-  const cubo = useDatos<FilaCubo[]>(periodo && !conRubro && !rutaPropia ? `${periodo.clave}/cubo.json` : null);
+  const [buscando, setBuscando] = useState(false);
+  // Un año completo sin filtros se muestra con sus sumas ya hechas; el detalle se baja recién al filtrar.
+  const sinFiltros = !conFiltros(filtros);
+  const anual = useDatos<ResumenAnual>(periodo && !periodo.mes && sinFiltros ? `${periodo.anio}/resumen.json` : null, SIN_RESUMEN);
+  const conResumen = periodo !== null && !periodo.mes && sinFiltros && anual.dato !== SIN_RESUMEN;
+  const cubo = useDatos<FilaCubo[]>(periodo && !conRubro && !rutaPropia && !conResumen ? `${periodo.clave}/cubo.json` : null);
   const propio = useDatos<DetalleAnual>(rutaPropia, ANUAL_VACIO);
   const rubro = useDatos<DetalleRubro>(periodo && conRubro ? `${periodo.clave}/rubro/${filtros.rubro}.json` : null, RUBRO_VACIO);
-  const empresas = useDatos<Record<string, string>>(periodo && `${periodo.anio}/empresas.json`);
+  const empresas = useDatos<Record<string, string>>(periodo && (buscando || !conResumen) ? `${periodo.anio}/empresas.json` : null);
   // La empresa elegida puede no tener ventas ese año: su nombre se busca aparte.
   const faltaNombre = filtros.emp !== undefined && empresas.dato && !empresas.dato[filtros.emp];
   const nombres = useDatos<Record<string, string>>(faltaNombre ? `nombres/${filtros.emp! % grupos}.json` : null, {});
 
+  const corto = conResumen ? anual.dato : null;
   const filas = conRubro ? rubro.dato?.filas : rutaPropia ? propio.dato?.filas : cubo.dato;
   const actual = useMemo(
-    () => (filas && periodo ? { resumen: resumir(filas, filtros), filtros, periodo, detalle: rubro.dato } : null),
-    [filas, filtros, periodo, rubro.dato]
+    () => {
+      if (!periodo) return null;
+      const comun = { filtros, periodo, detalle: rubro.dato };
+      if (corto) return { ...comun, resumen: desdeResumen(corto), nombres: corto.nombres };
+      return !conResumen && filas ? { ...comun, resumen: resumir(filas, filtros), nombres: null } : null;
+    },
+    [corto, conResumen, filas, filtros, periodo, rubro.dato]
   );
   // Mientras carga el detalle de un rubro se sigue mostrando la vista anterior, sin parpadeo.
   const [ultima, setUltima] = useState(actual);
@@ -82,7 +99,7 @@ export function Explorador() {
   const vista = actual ?? ultima;
   const resumen = vista?.resumen;
 
-  if (indice.error || cubo.error || propio.error || rubro.error || empresas.error) {
+  if (indice.error || anual.error || cubo.error || propio.error || rubro.error || empresas.error) {
     return (
       <div className={s.raiz}>
         <div className={s.aviso} role="alert">
@@ -95,7 +112,7 @@ export function Explorador() {
   }
 
   const i = indice.dato;
-  if (!i || !periodo) return <PortadaCompras />;
+  if (!i || !periodo) return portada();
 
   const nombreDe = (d: Dimension, id: number): string => {
     if (d === "org") return i.organismos[id]?.[0] ?? "Organismo";
@@ -105,7 +122,9 @@ export function Explorador() {
     if (d === "n2") return (rubro.dato ?? vista?.detalle)?.n2[id] ?? "Subrubro";
     if (id < 0) return "Personas naturales y otros";
     // Vacío: el archivo trae el nombre de una persona en vez del de la empresa.
-    return empresas.dato?.[id] || nombres.dato?.[id] || (empresas.dato && !(faltaNombre && !nombres.dato) ? SIN_NOMBRE : "…");
+    const deResumen = vista?.nombres?.[id];
+    return empresas.dato?.[id] || nombres.dato?.[id] || deResumen
+      || (deResumen === "" || (empresas.dato && !(faltaNombre && !nombres.dato)) ? SIN_NOMBRE : "…");
   };
   const ir = (f: Filtros) => aplicar(f, pedido);
   const elegir = (d: Dimension, id: number) => {
@@ -130,7 +149,8 @@ export function Explorador() {
     : filtros.org !== undefined ? nombreDe("org", filtros.org)
     : "El Estado";
   const verbo = filtros.emp !== undefined ? "vendió al Estado" : "compró";
-  const t = resumen?.total;
+  // Sin filtros, el total del período viene en el índice: no hay que esperar el resto.
+  const t = actual ? actual.resumen.total : sinFiltros ? sumarMeses(i, periodo) : null;
   // Lo que el titular no nombra: sin esto, la cifra filtrada parecería el total.
   const alcance = activos
     .filter((d) => d !== "emp" && (d !== "org" || filtros.emp !== undefined))
@@ -139,26 +159,30 @@ export function Explorador() {
   return (
     <div className={s.raiz}>
       <Cabecera activa="compras">
-        <Buscador indice={i} empresas={empresas.dato} alElegir={elegir} />
+        <Buscador indice={i} empresas={empresas.dato} alElegir={elegir} alEnfocar={() => setBuscando(true)} />
       </Cabecera>
 
       <main className={s.contenido} aria-busy={!actual}>
         <section className={s.portada}>
           <h1>
-            {sujeto} {verbo} <mark>{t && actual ? pesos(t.monto) : "…"}</mark> en {nombrePeriodo(periodo.clave)}
+            {sujeto} {verbo} <mark>{t ? pesos(t.monto) : <span className={s.espera} aria-hidden>$000 mil millones</span>}</mark> en {nombrePeriodo(periodo.clave)}
           </h1>
           <Controles indice={i} periodo={periodo} modo={filtros.modo} porModo={resumen?.modo}
             alElegirPeriodo={(clave) => aplicar(filtros, clave)}
             alElegirModo={(modo) => ir({ ...filtros, modo })} />
           <p className={s.bajada}>
-            {t && actual
+            {t
               ? [
                   periodo.hasta && `Datos hasta el ${periodo.hasta}.`,
                   alcance.length > 0 && `Solo ${alcance.join(", ")}.`,
                   t.ordenes === 1 ? "Es 1 orden de compra." : `Son ${entero(t.ordenes)} órdenes de compra.`,
-                  filtros.modo === undefined && t.monto > 0 && comoSeCompro(resumen!.modo, t.monto),
+                  actual && filtros.modo === undefined && t.monto > 0 && comoSeCompro(actual.resumen.modo, t.monto),
                 ].filter(Boolean).join(" ")
               : "Sumando órdenes de compra…"}
+            {/* Guarda el lugar de lo que falta, para que la página no salte cuando llegue. */}
+            {!actual && filtros.modo === undefined && (
+              <span className={s.espera} aria-hidden>{!t && " Datos hasta el 00 de diciembre."} 00% del monto fue por trato directo, sin licitación.</span>
+            )}
           </p>
           <div className={s.filtros} aria-label="Filtros activos">
             {chips.map((d) => (
@@ -179,7 +203,7 @@ export function Explorador() {
 
         <Evolucion indice={i} filtros={filtros} periodo={periodo} alElegir={(clave) => aplicar(filtros, clave)} />
 
-        {vista && (
+        {!vista ? <div className={s.reserva} /> : (
           <Paneles
             indice={i} periodo={vista.periodo} filtros={vista.filtros} resumen={vista.resumen} detalle={vista.detalle}
             nombreDe={nombreDe} elegir={elegir} quitar={quitar}

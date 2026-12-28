@@ -37,8 +37,8 @@ def leer(sitio, ruta):
                 raise
 
 
-def resumir(org, nombre, filas, anio, rubros):
-    """[organismo, nombre, último año con compras, monto y órdenes del año, rubro en que más gastó o ""]"""
+def resumir(org, nombre, sector, filas, anio, rubros):
+    """[organismo, nombre, último año con compras, monto y órdenes del año, rubro en que más gastó o "", sector]"""
     # Fila: [año, región, modo, rubro, n2, organismo, empresa, monto, cantidad]
     del_anio = [f for f in filas if f[0] == anio]
     gasto = Counter()
@@ -46,16 +46,16 @@ def resumir(org, nombre, filas, anio, rubros):
         gasto[f[3]] += f[7]
     mayor = max(gasto, key=gasto.get, default=-1)
     rubro = rubros[mayor] if 0 <= mayor < len(rubros) and rubros[mayor] != SIN_CLASIFICAR else ""
-    return [org, nombre, max(f[0] for f in filas), sum(f[7] for f in del_anio), sum(f[8] for f in del_anio), rubro]
+    return [org, nombre, max(f[0] for f in filas), sum(f[7] for f in del_anio), sum(f[8] for f in del_anio), rubro, sector]
 
 
 def main(sitio=SITIO):
     catalogo = leer(sitio, "catalogo.json")
     anio = int(catalogo["meses"][-1]["periodo"][:4]) - 1
-    organismos = [(i, nombre) for i, (nombre, _) in enumerate(catalogo["organismos"]) if nombre]
+    organismos = [(i, nombre, sector) for i, (nombre, sector) in enumerate(catalogo["organismos"]) if nombre]
     with ThreadPoolExecutor(16) as hilos:
         series = list(hilos.map(lambda o: leer(sitio, f"anual/org/{o[0]}.json"), organismos))
-    fichas = [resumir(i, nombre, filas, anio, catalogo["rubros"]) for (i, nombre), filas in zip(organismos, series) if filas]
+    fichas = [resumir(i, nombre, sector, filas, anio, catalogo["rubros"]) for (i, nombre, sector), filas in zip(organismos, series) if filas]
     # Control: la suma de las fichas es el total publicado de ese año.
     total = sum(m["monto"] for m in catalogo["meses"] if m["periodo"].startswith(f"{anio}-"))
     suma = sum(f[3] for f in fichas)
