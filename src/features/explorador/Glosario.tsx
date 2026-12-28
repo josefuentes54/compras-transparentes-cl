@@ -8,7 +8,7 @@ export const FORMAS_EXPLICADAS = [
   "Compra de monto bajo: el organismo pide cotizaciones por Mercado Público y elige entre las que llegan.",
   "Un catálogo de productos que ChileCompra ya licitó. Los organismos compran directo desde ahí.",
   "Formas menos usadas, que el archivo oficial registra con otro nombre.",
-  "El archivo oficial no dice cómo se compró. Pasa con casi todo 2007 y 2008.",
+  "El archivo oficial no dice cómo se compró. Pasa con casi todo 2007 y cerca de la mitad de 2008.",
 ];
 
 export const PALABRAS: [string, string][] = [

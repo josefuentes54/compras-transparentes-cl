@@ -10,7 +10,8 @@ export type Mes = {
   /** Último día con órdenes. */
   hasta: number;
   /** Órdenes excluidas por errores: marcadas por ChileCompra o sobre 10 veces su tope legal. */
-  fuera: { chilecompra: number; tope: number; moneda: number };
+  /** Órdenes que no se suman, por motivo. Los meses procesados antes de agregar un motivo no lo traen. */
+  fuera: { chilecompra: number; tope: number; moneda?: number; negativo?: number };
 };
 
 export type Indice = {
@@ -35,7 +36,6 @@ export type Periodo = {
   mes: Mes | null;
   /** Solo el último mes con datos, y su año, están sin terminar. */
   hasta: string | null;
-  fuera: Mes["fuera"];
 };
 
 /** El día es 612 (12 de junio) en los archivos del año. [código, día, organismo, región, modo, rubro, n2, n3, producto, empresa (-1: no es empresa), monto] */
@@ -294,12 +294,6 @@ export function leerPeriodo(meses: Mes[], pedido: string | null): Periodo {
     anio: incluidos[0].periodo.slice(0, 4),
     mes,
     hasta: incluidos.includes(ultimo) ? `${ultimo.hasta} de ${nombreMes(ultimo.periodo)}` : null,
-    fuera: {
-      chilecompra: incluidos.reduce((a, m) => a + m.fuera.chilecompra, 0),
-      tope: incluidos.reduce((a, m) => a + m.fuera.tope, 0),
-      // Los meses procesados antes de esta regla no traen el dato.
-      moneda: incluidos.reduce((a, m) => a + (m.fuera.moneda ?? 0), 0),
-    },
   };
 }
 

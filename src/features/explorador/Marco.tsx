@@ -82,8 +82,8 @@ export function Pie({ indice }: { indice: Indice | null }) {
 
 /** Órdenes que no se suman, de todos los años. */
 export function excluidas(indice: Indice): string {
-  const suma = (k: "chilecompra" | "tope" | "moneda") => entero(indice.meses.reduce((a, m) => a + (m.fuera[k] ?? 0), 0));
-  return `${suma("chilecompra")} que ChileCompra marcó como erróneas, ${suma("tope")} que superan 10 veces el tope legal de su tipo de compra y ${suma("moneda")} con pesos registrados como si fueran UF o UTM`;
+  const suma = (k: keyof Indice["meses"][number]["fuera"]) => entero(indice.meses.reduce((a, m) => a + (m.fuera[k] ?? 0), 0));
+  return `${suma("chilecompra")} que ChileCompra marcó como erróneas, ${suma("tope")} que superan 10 veces el tope legal de su tipo de compra, ${suma("moneda")} con pesos registrados como si fueran UF o UTM y ${suma("negativo")} con montos negativos`;
 }
 
 export function Aviso({ error }: { error: boolean }) {

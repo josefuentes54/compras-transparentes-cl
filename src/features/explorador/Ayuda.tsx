@@ -51,9 +51,13 @@ export function Ayuda() {
             <h2>Lo que falta en el archivo</h2>
             <p>
               Los totales de 2024 calzan con los que{" "}
-              <a href="https://www.chilecompra.cl/2025/06/montos-transados-en-la-plataforma-mercado-publico-superaron-los-us-17-643-millones-en-2024/">informó ChileCompra</a>{" "}
+              <a href="https://www.chilecompra.gob.cl/2025/06/montos-transados-en-la-plataforma-mercado-publico-superaron-los-us-17-643-millones-en-2024/">informó ChileCompra</a>{" "}
               en salud, municipalidades y gobierno central, con menos de 1% de diferencia. En Obras Públicas el archivo trae
-              cerca de la mitad, casi todo por la Dirección General de Obras Públicas.
+              cerca de la mitad, casi todo por la Dirección General de Obras Públicas. En 2025 trae aún menos: cerca de un cuarto.
+            </p>
+            <p>
+              En trato directo, <a href="https://www.chilecompra.gob.cl/2026/02/obras-publicas-y-salud-impulsan-dinamismo-de-las-compras-publicas-con-fuerte-retroceso-del-trato-directo/">ChileCompra informó</a> 12,8%
+              del monto de 2025 y aquí verás cerca de 12%: usamos la forma de compra que el archivo marca en cada orden.
             </p>
             <p>Faltan las licitaciones de abril de 2014: el archivo oficial de ese mes repite las de marzo.</p>
           </div>
