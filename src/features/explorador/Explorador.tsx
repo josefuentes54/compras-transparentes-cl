@@ -12,7 +12,7 @@ import { Cabecera, Pie } from "./Marco";
 import { Mosaico, type Item } from "./Mosaico";
 import { LicitacionesDeEmpresa } from "./Postulantes";
 import {
-  anioVigente, competencia, conFiltros, desdeResumen, DIMENSIONES, entero, filtrarOrdenes, irSiSePidio, leerPeriodo, nombreMes, nombrePeriodo, pesos, porcentaje, resumir, SIN_NOMBRE, sumarMeses, useDatos,
+  anioVigente, competencia, conFiltros, desdeResumen, DIMENSIONES, entero, filtrarOrdenes, irSiSePidio, leerPeriodo, nombreMes, nombrePeriodo, pesos, porcentaje, resumir, SIN_NOMBRE, SIN_ORGANISMO, sumarMeses, useDatos,
   type DetalleAnual, type DetalleRubro, type Dimension, type FilaCubo, type FilaLicitacion, type Filtros, type Indice,
   type Orden, type Periodo, type ResumenAnual, type Suma,
 } from "./datos";
@@ -115,7 +115,7 @@ export function Explorador() {
   if (!i || !periodo) return portada();
 
   const nombreDe = (d: Dimension, id: number): string => {
-    if (d === "org") return i.organismos[id]?.[0] ?? "Organismo";
+    if (d === "org") return i.organismos[id]?.[0] || SIN_ORGANISMO;
     if (d === "region") return i.regiones[id] ?? "Región";
     if (d === "modo") return i.modos[id] ?? "Modalidad";
     if (d === "rubro") return i.rubros[id] ?? "Rubro";

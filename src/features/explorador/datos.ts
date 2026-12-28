@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { numero } from "./texto";
 
-export { entero, pesos, sinTildes } from "./texto";
+export { entero, pesos, SIN_ORGANISMO, sinTildes } from "./texto";
 
 export type Mes = {
   periodo: string;

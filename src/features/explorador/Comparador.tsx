@@ -36,7 +36,7 @@ export function ComparadorPedido() {
 export function Comparador({ pedido, anioPedido }: { pedido: string; anioPedido: string | null }) {
   const { dato: indice, error } = useDatos<Indice>("catalogo.json");
   const lados = useMemo(() => {
-    const [a, b] = pedido.split(",").map((t) => (/^\d+$/.test(t) && indice?.organismos[Number(t)] ? Number(t) : undefined));
+    const [a, b] = pedido.split(",").map((t) => (/^\d+$/.test(t) && indice?.organismos[Number(t)]?.[0] ? Number(t) : undefined));
     return [a, b] as [Lado, Lado];
   }, [pedido, indice]);
   const anios = useMemo(() => [...new Set(indice?.meses.map((m) => Number(m.periodo.slice(0, 4))))], [indice]);
