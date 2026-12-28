@@ -20,6 +20,6 @@ export async function generateMetadata({ params }: Props) {
 export default async function Page({ params }: Props) {
   const ficha = POR_CLAVE.get((await params).clave);
   if (!ficha) notFound();
-  const datos = { org: ficha.org, previa: { nombre: ficha.nombre, texto: ficha.texto } };
+  const datos = { org: ficha.org, previa: { nombre: ficha.nombre, sector: ficha.sector, texto: ficha.texto } };
   return <Suspense key={ficha.org} fallback={<Ficha {...datos} pedido={null} />}><FichaConAnio {...datos} /></Suspense>;
 }

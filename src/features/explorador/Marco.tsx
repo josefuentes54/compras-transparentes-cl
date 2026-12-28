@@ -62,7 +62,7 @@ export function Pie({ indice }: { indice: Indice | null }) {
           <p>Las compras del Estado de Chile, a la vista de todos.</p>
           <p className={s.pieContacto}><Link href="/contacto">Contáctanos</Link><a href={`mailto:${CORREO}`}>{CORREO}</a></p>
         </div>
-        <nav aria-label="Pie de página"><Enlaces /></nav>
+        <nav aria-label="Pie de página"><Enlaces /><Link href="/organismos" prefetch={false}>Todos los organismos</Link></nav>
         <div className={s.pieDatos}>
           <h2>¿Qué datos son?</h2>
           <p>
