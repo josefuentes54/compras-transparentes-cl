@@ -12,7 +12,11 @@ export const metadata: Metadata = { metadataBase: new URL(SITIO) };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="es-CL" className={`${titulares.variable} ${texto.variable}`}>
-      <body>{children}</body>
+      <body>
+        {/* Todas las páginas parten por este archivo: se pide junto con el código, sin esperar a que corra. */}
+        <link rel="preload" href="/data/catalogo.json" as="fetch" crossOrigin="anonymous" />
+        {children}
+      </body>
     </html>
   );
 }

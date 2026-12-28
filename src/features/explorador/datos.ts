@@ -57,6 +57,7 @@ export type DetalleAnual = { filas: FilaCubo[]; mayores: Orden[] };
 export const DIMENSIONES = ["org", "region", "modo", "emp", "rubro", "n2"] as const;
 export type Dimension = (typeof DIMENSIONES)[number];
 export type Filtros = Partial<Record<Dimension, number>>;
+export const conFiltros = (f: Filtros) => DIMENSIONES.some((d) => f[d] !== undefined);
 
 const INDICE = "catalogo.json";
 const cache = new Map<string, Promise<unknown>>();
@@ -222,8 +223,32 @@ export type Postulantes = {
 /** [mes (del 0 al 11) o año, región, modo, rubro, n2, organismo, empresa, monto, cantidad]; -2: el archivo no lo distingue. */
 export type FilaSerie = number[];
 
-/** El archivo más chico que distingue todos los filtros puestos. Base: "2019/serie" (sus meses) o "anual". */
-export function rutaSerie(base: string, f: Filtros, grupos: number): string {
+/** Las sumas de un año ya hechas, sin filtros. Cada una: [número, monto, cantidad]. */
+export type ResumenAnual = Record<"org" | "region" | "modo" | "emp" | "categoria", [number, number, number][]> & {
+  /** Solo de las empresas que se muestran sin filtrar. */
+  nombres: Record<string, string>;
+};
+
+export function desdeResumen(r: ResumenAnual): Resumen {
+  const grupo = (filas: [number, number, number][]): Grupo => new Map(filas.map(([id, monto, ordenes]) => [id, { monto, ordenes }]));
+  const total = { monto: 0, ordenes: 0 };
+  for (const [, monto, ordenes] of r.modo) {
+    total.monto += monto;
+    total.ordenes += ordenes;
+  }
+  return { total, org: grupo(r.org), region: grupo(r.region), modo: grupo(r.modo), emp: grupo(r.emp), categoria: grupo(r.categoria) };
+}
+
+export type ResumenGraficos = {
+  /** [año, modo, monto, cantidad] */
+  formas: [number, number, number, number][];
+  /** [año, región, rubro, monto, cantidad], solo de los dos últimos años. */
+  regiones: [number, number, number, number, number][];
+};
+
+/** El archivo más chico que distingue todos los filtros puestos; null si no hay, porque basta el índice. Base: "2019/serie" (sus meses) o "anual". */
+export function rutaSerie(base: string, f: Filtros, grupos: number): string | null {
+  if (!conFiltros(f)) return null;
   if (f.emp !== undefined) return `${base}/emp/${f.emp % grupos}.json`;
   if (f.org !== undefined) return `${base}/org/${f.org}.json`;
   if (f.rubro !== undefined) return `${base}/rubro/${f.rubro}.json`;
@@ -239,6 +264,23 @@ export function porTiempo(filas: FilaSerie[], f: Filtros): Map<number, Suma> {
     sumar(r, fila[0], fila[7], fila[8]);
   }
   return r;
+}
+
+/** La serie de todo el Estado: viene en el índice. */
+export function serieTotal(meses: Mes[], anio: string | null): Map<number, Suma> {
+  const r: Grupo = new Map();
+  for (const m of meses) {
+    const [a, mes] = m.periodo.split("-");
+    if (anio === null) sumar(r, Number(a), m.monto, m.ordenes);
+    else if (a === anio) sumar(r, Number(mes) - 1, m.monto, m.ordenes);
+  }
+  return r;
+}
+
+/** Todo lo comprado en un período, sin filtros. */
+export function sumarMeses({ meses }: Indice, { clave }: Periodo): Suma {
+  const suyos = meses.filter((m) => m.periodo.startsWith(clave));
+  return { monto: suyos.reduce((a, m) => a + m.monto, 0), ordenes: suyos.reduce((a, m) => a + m.ordenes, 0) };
 }
 
 /** El período de la dirección; si no hay o no existe, el último mes completo (el que tiene otro después). */

@@ -163,6 +163,12 @@
 .compraQuien { min-width: 0; color: var(--tinta-2); overflow-wrap: anywhere; }
 .compraDato { color: var(--tinta-2); text-align: right; }
 
+/* Lugar de lo que todavía no llega, para que nada salte al aparecer. */
+.espera { visibility: hidden; }
+.reserva { min-height: 120vh; }
+.reservaControles { height: 52px; }
+.reservaEvolucion { height: 335px; }
+
 .aviso { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 80vh; padding: 20px; text-align: center; color: var(--tinta-2); }
 .aviso h1 { font-size: 28px; color: var(--tinta); }
 

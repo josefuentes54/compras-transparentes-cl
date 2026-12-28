@@ -1,23 +1,23 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CONTORNOS, MAPA_ALTO, MAPA_ANCHO } from "./contornos";
-import { irSiSePidio, pesos, porcentaje, type FilaSerie, type Indice } from "./datos";
+import { irSiSePidio, pesos, porcentaje, type Indice, type ResumenGraficos } from "./datos";
 import { enlace } from "./filtros";
 import s from "./inicio.module.css";
 
 const METROPOLITANA = 6;
 
 /** Monto y rubro principal de cada región en un año. */
-function porRegion(filas: FilaSerie[], anio: number, regiones: number) {
+function porRegion(filas: ResumenGraficos["regiones"], anio: number, regiones: number) {
   const rubros = Array.from({ length: regiones }, () => new Map<number, number>());
-  for (const f of filas) if (f[0] === anio) rubros[f[1]].set(f[3], (rubros[f[1]].get(f[3]) ?? 0) + f[7]);
+  for (const f of filas) if (f[0] === anio) rubros[f[1]].set(f[2], (rubros[f[1]].get(f[2]) ?? 0) + f[3]);
   return rubros.map((m, id) => {
     const orden = [...m].sort((a, b) => b[1] - a[1]);
     return { id, monto: orden.reduce((a, [, v]) => a + v, 0), rubro: orden[0]?.[0] };
   });
 }
 
-export function Mapa({ indice, filas, anio }: { indice: Indice; filas: FilaSerie[]; anio: number }) {
+export function Mapa({ indice, filas, anio }: { indice: Indice; filas: ResumenGraficos["regiones"]; anio: number }) {
   const [elegida, setElegida] = useState(METROPOLITANA);
   const datos = porRegion(filas, anio, indice.regiones.length);
   const total = datos.reduce((a, d) => a + d.monto, 0);

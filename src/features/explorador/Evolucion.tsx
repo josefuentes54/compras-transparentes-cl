@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  nombreMes, nombrePeriodo, pesos, porTiempo, rutaSerie, useDatos,
+  nombreMes, nombrePeriodo, pesos, porTiempo, rutaSerie, serieTotal, useDatos,
   type FilaSerie, type Filtros, type Indice, type Periodo,
 } from "./datos";
 import s from "./explorador.module.css";
@@ -24,8 +24,12 @@ const irAlFinal = (e: HTMLElement | null) => {
 export function Evolucion({ indice, filtros, periodo, alElegir }: Props) {
   const [porAnio, setPorAnio] = useState(false);
   const base = porAnio ? "anual" : `${periodo.anio}/serie`;
-  const { dato, error } = useDatos<FilaSerie[]>(rutaSerie(base, filtros, indice.grupos), SIN_COMPRAS);
-  const actual = useMemo(() => (dato ? { porAnio, serie: porTiempo(dato, filtros) } : null), [dato, filtros, porAnio]);
+  const ruta = rutaSerie(base, filtros, indice.grupos);
+  const { dato, error } = useDatos<FilaSerie[]>(ruta, SIN_COMPRAS);
+  const actual = useMemo(() => {
+    if (!ruta) return { porAnio, serie: serieTotal(indice.meses, porAnio ? null : periodo.anio) };
+    return dato ? { porAnio, serie: porTiempo(dato, filtros) } : null;
+  }, [ruta, dato, filtros, porAnio, indice, periodo.anio]);
   // Mientras carga otra serie se deja la anterior, para que las columnas pasen de un valor a otro.
   const [ultima, setUltima] = useState(actual);
   if (actual && actual !== ultima) setUltima(actual);
