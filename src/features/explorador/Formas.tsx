@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { irSiSePidio, porcentaje, type Indice, type ResumenGraficos } from "./datos";
+import { irSiSePidio, pesos, porcentaje, type Indice, type ResumenGraficos } from "./datos";
 import { FORMAS_EXPLICADAS, Termino } from "./Glosario";
 import s from "./inicio.module.css";
 
@@ -16,7 +16,7 @@ const GRUESA = 0.17;
 /** El nombre se escribe lejos de los bordes, para que quepa también en un celular. */
 const cabe = (x: number) => x >= 22 && x <= 78;
 
-type Anio = { anio: number; parte: number[] };
+type Anio = { anio: number; total: number; parte: number[] };
 
 /** Peso de cada forma de compra por año, sin los años en que el archivo casi no la informa. */
 function porForma(filas: ResumenGraficos["formas"], modos: number): Anio[] {
@@ -28,7 +28,8 @@ function porForma(filas: ResumenGraficos["formas"], modos: number): Anio[] {
   }
   return [...sumas]
     .sort((a, b) => a[0] - b[0])
-    .map(([anio, a]) => ({ anio, parte: a.map((v) => v / a.reduce((x, y) => x + y, 0)) }))
+    .map(([anio, a]) => ({ anio, a, total: a.reduce((x, y) => x + y, 0) }))
+    .map(({ anio, a, total }) => ({ anio, total, parte: a.map((v) => v / total) }))
     .filter((a) => a.parte[SIN_INFORMACION] < 0.1);
 }
 
@@ -58,10 +59,11 @@ export function Formas({ indice, filas, anio }: { indice: Indice; filas: Resumen
 
   return (
     <section className={s.bloque} id="formas" ref={irSiSePidio}>
-      <h2>De cada $100 que compra el Estado, ${Math.round(actual.parte[LICITACION] * 100)} pasan por licitación pública</h2>
+      <h2>El {porcentaje(actual.parte[LICITACION], 1)} de lo que compra el Estado pasa por licitación pública</h2>
       <p className={s.texto}>
-        El trato directo, que no pasa por licitación, es el {porcentaje(actual.parte[TRATO_DIRECTO], 1)} del dinero en {anio}.
-        Su punto más alto fue {mayor.anio}, con {porcentaje(mayor.parte[TRATO_DIRECTO], 1)}.
+        En {anio} son {pesos(actual.parte[LICITACION] * actual.total)} de un total de {pesos(actual.total)}. El trato directo, que no pasa por
+        licitación, es el {porcentaje(actual.parte[TRATO_DIRECTO], 1)}: {pesos(actual.parte[TRATO_DIRECTO] * actual.total)}.
+        Su punto más alto fue en {mayor.anio}, con {porcentaje(mayor.parte[TRATO_DIRECTO], 1)}.
       </p>
       <div className={s.formas}>
         <div className={s.lectura}>

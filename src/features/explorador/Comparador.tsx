@@ -162,6 +162,7 @@ function Resultado({ indice, a, b, anio }: { indice: Indice; a: number; b: numbe
       <div className={s.dos}>
         <section className={s.bloque}>
           <h2>Cómo compra cada uno</h2>
+          <p className={s.texto}>Porcentaje de lo que compró cada uno.</p>
           <Clave lados={lados} />
           <ul className={c.filas}>
             {ids("modos").filter((id) => id !== SIN_INFORMACION || lados.some((l) => parte(l, "modos", id) > 0.001)).map((id) => (
