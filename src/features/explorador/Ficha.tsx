@@ -190,17 +190,17 @@ function Dependencia({ indice, org, anio, anios, filas }: { indice: Indice; org:
     nombres.dato || nombres.error ? nombres.dato?.map((n) => n?.[id]).find(Boolean) || SIN_NOMBRE : "…";
   // Reparte 100 monedas según lo acumulado, para que el redondeo no sume ni pierda ninguna.
   const cortes = cinco.map((_, k) => Math.round((cinco.slice(0, k + 1).reduce((a, [, v]) => a + v, 0) / total) * 100));
-  const pesosDe100 = cortes[cortes.length - 1];
+  const monedas = cortes[cortes.length - 1];
   const quienes = cinco.length === 1 ? "una sola empresa" : `sus ${cinco.length} mayores empresas proveedoras`;
 
   return (
     <section className={s.bloque}>
-      <h2>De cada $100, ${pesosDe100} van a {quienes}</h2>
+      <h2>El {monedas}% de lo que compró fue a {quienes}</h2>
       <p className={s.texto}>
-        Le compró a {entero(empresas)} {empresas === 1 ? "empresa" : "empresas"} en {anio}. Cada moneda es $1 de cada $100 que gastó.
+        Le compró a {entero(empresas)} {empresas === 1 ? "empresa" : "empresas"} en {anio}. Cada moneda es el 1% de sus compras: unos {pesos(total / 100)}.
       </p>
       <div className={s.dependencia}>
-        <div className={s.monedas} role="img" aria-label={`${pesosDe100} de 100 monedas`}>
+        <div className={s.monedas} role="img" aria-label={`${monedas} de 100 monedas`}>
           {Array.from({ length: 100 }, (_, i) => {
             const k = cortes.findIndex((c) => i < c);
             return <span key={i} data-puesto={k < 0 ? undefined : k + 1} />;
@@ -253,7 +253,7 @@ function ComoCompra({ indice, modos, total }: { indice: Indice; modos: Map<numbe
     <section className={s.bloque}>
       <h2>Cómo compra</h2>
       {sinDato > 0.1 ? <p className={s.texto}>El {porcentaje(sinDato, 1)} del monto no indica cómo se compró.</p> : (
-        <p className={s.texto}>El {porcentaje(parte(TRATO_DIRECTO), 1)} fue por trato directo, sin licitación.</p>
+        <p className={s.texto}>El {porcentaje(parte(TRATO_DIRECTO), 1)} de lo que compró fue por trato directo, sin licitación.</p>
       )}
       <div className={s.franja} aria-hidden>
         {CAPAS.map((c) => parte(c) > 0 && <span key={c} style={{ flexGrow: parte(c), background: COLORES[c] }} />)}

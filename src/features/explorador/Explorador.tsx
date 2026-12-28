@@ -219,8 +219,8 @@ export function Explorador() {
 /** Los archivos más antiguos casi no dicen la forma de compra: ahí un 0% de trato directo sería falso. */
 function comoSeCompro(modos: Map<number, Suma>, total: number): string {
   const sinDato = modos.get(SIN_INFORMACION)?.monto ?? 0;
-  if (sinDato > total * 0.1) return `${porcentaje(sinDato, total)} del monto no indica cómo se compró.`;
-  return `${porcentaje(modos.get(TRATO_DIRECTO)?.monto ?? 0, total)} del monto fue por trato directo, sin licitación.`;
+  if (sinDato > total * 0.1) return `El ${porcentaje(sinDato, total)} del monto no indica cómo se compró.`;
+  return `El ${porcentaje(modos.get(TRATO_DIRECTO)?.monto ?? 0, total)} del monto fue por trato directo, sin licitación.`;
 }
 
 type PanelesProps = {

@@ -40,7 +40,7 @@ export function Ayuda() {
             <h2>De dónde salen</h2>
             <ul>
               <li>De los <a href="https://datos-abiertos.chilecompra.cl/descargas">Datos Abiertos de ChileCompra</a>. Los revisamos cada día.</li>
-              <li>Los montos incluyen impuestos.</li>
+              <li>Los montos están en pesos chilenos e incluyen impuestos. Mil millones son mil veces un millón, y un billón es un millón de millones.</li>
               <li>Cada orden se cuenta en el rubro de su línea de mayor monto.</li>
               <li>No mostramos nombres de personas naturales. Si el archivo oficial trae uno en lugar del nombre de la empresa, tampoco.</li>
             </ul>

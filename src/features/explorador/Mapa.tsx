@@ -29,7 +29,7 @@ export function Mapa({ indice, filas, anio }: { indice: Indice; filas: ResumenGr
 
   return (
     <section className={s.bloque} id="mapa" ref={irSiSePidio}>
-      <h2>{porcentaje(datos[METROPOLITANA].monto, total)} se compra desde la Región Metropolitana</h2>
+      <h2>El {porcentaje(datos[METROPOLITANA].monto, total)} de las compras del Estado se hace desde la Región Metropolitana</h2>
       <p className={s.texto}>
         Es la región de la oficina que compra, no siempre la que recibe: muchos servicios nacionales compran desde Santiago para todo el país.
       </p>

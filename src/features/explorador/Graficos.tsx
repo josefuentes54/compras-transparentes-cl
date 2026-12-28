@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Barras } from "./Barras";
-import { anioVigente, entero, leerPeriodo, pesos, sumarMeses, useDatos, type ResumenGraficos, type Indice } from "./datos";
+import { anioVigente, entero, leerPeriodo, pesos, porcentaje, sumarMeses, useDatos, type ResumenGraficos, type Indice } from "./datos";
 import { useAbrir } from "./useAbrir";
 import { Formas } from "./Formas";
 import { PALABRAS, Termino } from "./Glosario";
@@ -67,8 +67,8 @@ function Contenido({ indice, resumen }: { indice: Indice; resumen: ResumenGrafic
       <Formas indice={indice} filas={resumen.formas} anio={anio} />
       <Mapa indice={indice} filas={resumen.regiones} anio={anio} />
       <section className={s.bloque}>
-        <h2>De cada $1.000, ${Math.round((rubros[0].monto / monto) * 1000)} van a {rubros[0].nombre.toLowerCase()}</h2>
-        <p className={s.texto}>Los rubros en que más se gastó en {anio}. Toca uno para ver quién lo compra y quién lo vende.</p>
+        <h2>El {porcentaje(rubros[0].monto, monto)} de las compras del Estado va a {rubros[0].nombre.toLowerCase()}</h2>
+        <p className={s.texto}>Los rubros en que más se gastó en {anio}, con su monto y su parte del total. Toca uno para ver quién lo compra y quién lo vende.</p>
         <Barras items={rubros.slice(0, 6)} total={monto} alElegir={(id) => abrir("rubro", id)} />
       </section>
     </>
