@@ -11,6 +11,10 @@ Explorador de las compras públicas del Estado de Chile, hecho con los [datos ab
 - Dónde, cómo (licitación, trato directo, Compra Ágil, convenio marco), quién compra y quién vende.
 - Cuántos oferentes compiten en las licitaciones públicas.
 - Las órdenes de compra, con enlace a Mercado Público.
+- La ficha de cada organismo: cuánto compra cada año, en qué gasta, cómo compra y qué parte va a sus mayores proveedores. En las municipalidades, también el gasto por habitante desde 2022.
+- La comparación entre dos organismos y la lista de todos, ordenada por sector.
+- El mapa de las compras según la región de la oficina que compra.
+- «Cómo postular»: una guía para venderle al Estado.
 
 Todo se filtra tocando los datos o con el buscador, y cada vista tiene su propio enlace.
 
