@@ -33,6 +33,9 @@ RUT_EMPRESA = range(59_000_000, 100_000_000)
 RUT_FORMATO = re.compile(r"(\d{1,2}(?:\.?\d{3}){2})-([\dkK])")
 # Nombres y apellidos que se repiten entre proveedores que son personas: palabras sueltas, sin tildes.
 NOMBRES = frozenset(Path(__file__).with_name("nombres_de_personas.txt").read_text(encoding="utf-8").split())
+# ChileCompra trae nombres de organismos sin tildes o cortados: aquí va el corregido, por su clave.
+# "ocultos" son números de organismos que en verdad son pruebas o personas: suman, pero sin nombre ni ficha.
+ORGANISMOS = json.loads(Path(__file__).with_name("nombres_de_organismos.json").read_text(encoding="utf-8"))
 UNIONES = {"de", "del", "la", "las", "los", "y", "e"}
 TIPO_LEGAL = re.compile(
     r"\b(s\.? ?p\.? ?a|ltda|limitada|s\.? ?a|e\.? ?i\.? ?r\.? ?l)\b\.?|^(sociedad|soc|empresas?|comercial|compania|cia)\b")
@@ -112,6 +115,13 @@ def organismo(s):
     s = " ".join(s.split())
     s = re.sub(r"^(ilustre|i\.?)\s+municipalidad", "MUNICIPALIDAD" if s.isupper() else "Municipalidad", s, flags=re.I)
     return titulo(s)
+
+
+def corregir_organismos(claves, valores):
+    """valores: [nombre, sector] de cada organismo, en el orden de sus claves."""
+    ocultos = set(ORGANISMOS["ocultos"])
+    return [["" if i in ocultos else ORGANISMOS["nombres"].get(clave, nombre), sector]
+            for i, (clave, (nombre, sector)) in enumerate(zip(claves, valores))]
 
 
 def numero(s):
@@ -587,7 +597,7 @@ def main(carpeta, destino):
         "meses": sorted(anteriores + fichas, key=lambda m: m["periodo"]),
         "regiones": [r for r, _ in REGIONES], "modos": MODOS, "grupos": GRUPOS,
         "rubros": unir(n1, catalogo["rubros"], str.capitalize),
-        "organismos": unir(orgs, catalogo["organismos"], lambda k: [k.capitalize(), "Otros"]),
+        "organismos": corregir_organismos(orgs.pos, unir(orgs, catalogo["organismos"], lambda k: [k.capitalize(), "Otros"])),
     })
     ruta_ids.write_text(json.dumps({
         k: list(v.pos) for k, v in (("org", orgs), ("emp", provs), ("prod", prods), ("n1", n1), ("n2", n2), ("n3", n3))

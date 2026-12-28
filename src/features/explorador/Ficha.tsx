@@ -69,7 +69,7 @@ export function Ficha({ org, pedido, previa }: Props) {
         )
           : !nombre || !serie.dato.length ? (
             <div className={s.titular}>
-              <h1>{nombre ?? "No encontramos este organismo"}</h1>
+              <h1>{nombre || "No encontramos este organismo"}</h1>
               <p>{nombre ? "No tiene compras registradas." : "Búscalo por su nombre aquí arriba."}</p>
             </div>
           ) : <Contenido indice={indice} org={org} serie={serie.dato} pedido={pedido} />}

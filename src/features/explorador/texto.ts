@@ -10,6 +10,9 @@ export function pesos(v: number): string {
   return `$${numero(v, 0)}`;
 }
 
+/** Los que ChileCompra registró como organismo pero son pruebas o personas. */
+export const SIN_ORGANISMO = "Organismo sin identificar";
+
 export const entero = (v: number) => numero(v, 0);
 
 export const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

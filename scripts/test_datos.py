@@ -287,6 +287,20 @@ class Lectura(unittest.TestCase):
         self.assertEqual(prep.MODOS[prep.modo({**f, "EsCompraAgil": "Si"})], "Compra Ágil")
 
 
+class Organismos(unittest.TestCase):
+    def test_corrige_por_clave_y_oculta_por_numero(self):
+        reglas = {"ocultos": [2], "nombres": {"corp uno": "Corporación Uno"}}
+        with mock.patch.object(prep, "ORGANISMOS", reglas):
+            self.assertEqual(
+                prep.corregir_organismos(["corp uno", "dos", "prueba"], [["Corp Uno", "Salud"], ["Dos", "Otros"], ["Prueba", "Otros"]]),
+                [["Corporación Uno", "Salud"], ["Dos", "Otros"], ["", "Otros"]])
+
+    def test_las_claves_estan_como_las_guarda_la_tarea(self):
+        for clave, nombre in prep.ORGANISMOS["nombres"].items():
+            self.assertEqual(clave, prep.plano(clave))
+            self.assertEqual(nombre, " ".join(nombre.split()))
+
+
 class Privacidad(unittest.TestCase):
     def test_y_otros_con_doble_espacio(self):
         self.assertTrue(prep.no_publicable("Ferreteria Sur S.A.  y  otros"))
