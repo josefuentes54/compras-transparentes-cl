@@ -19,7 +19,7 @@ Todo se filtra tocando los datos o con el buscador, y cada vista tiene su propio
 `scripts/preparar_datos.py` lee los archivos mensuales de órdenes de compra y licitaciones y genera los JSON que usa la página. No hay base de datos ni servidor propio.
 
 - Cada orden cuenta completa en el rubro de su línea de mayor monto. Los montos incluyen impuestos.
-- Quedan fuera de los totales las órdenes que ChileCompra marca como erróneas y las que superan 10 veces el tope legal de su tipo de compra y las que registran pesos como si fueran UF o UTM. La página informa cuántas son.
+- Quedan fuera de los totales las órdenes que ChileCompra marca como erróneas, las que superan 10 veces el tope legal de su tipo de compra, las que registran pesos como si fueran UF o UTM y las de monto negativo. La página informa cuántas son.
 - No se publican nombres de personas naturales ni los textos libres de las órdenes.
 - La competencia se mide solo en licitaciones públicas ya adjudicadas.
 
@@ -80,7 +80,6 @@ scripts/fichas.py            # Nombre y resumen anual de cada organismo, para su
 worker/index.ts              # Entrega /data/* desde Cloudflare R2 y recibe el formulario de contacto
 src/app/                     # Direcciones, títulos y mapa del sitio
 src/features/explorador/     # Vistas, gráficos, buscador y lectura de datos
-src/lib/mercadopublico.ts    # Cliente de la API de Mercado Público (aún sin uso)
 ```
 
 ## Publicación y actualización diaria

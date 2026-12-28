@@ -16,7 +16,7 @@ import s from "./inicio.module.css";
 /** Organismos conocidos, para quien no sabe qué buscar. Sus números son fijos. */
 const EJEMPLOS: [org: number, nombre: string, oficial?: string][] = [
   [72, "Municipalidad de Santiago"], [40, "Universidad de Chile"],
-  [100, "Junaeb", "Junta Nacional de Auxilio Escolar y Beca"], [211, "Carabineros", "Direccion de Logistica de Carabineros"],
+  [100, "Junaeb", "Junta Nacional de Auxilio Escolar y Becas (JUNAEB)"], [211, "Carabineros", "Dirección de Logística de Carabineros"],
 ];
 
 export function Inicio() {

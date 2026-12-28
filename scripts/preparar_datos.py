@@ -181,7 +181,7 @@ def modo(f):
         return 2
     if f["EsTratoDirecto"] == "Si":
         return 1
-    if f["ProcedenciaOC"] in ("", "NA"):  # casi todo 2007 a 2009
+    if f["ProcedenciaOC"] in ("", "NA"):  # casi todo 2007 y la mitad de 2008
         return 5
     p = plano(f["ProcedenciaOC"])
     return 0 if "licitacion publica" in p else 3 if "convenio marco" in p else 4
@@ -259,7 +259,7 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
     Entrega también el nombre de cada código de organismo (hasta 2014 las licitaciones usan otros),
     una tupla por postulante de cada licitación, las razones sociales que traen las licitaciones y el
     código de proveedor de cada RUT de empresa."""
-    ordenes, mayor, fuera, codigos = {}, {}, {"chilecompra": {}, "tope": {}, "moneda": {}}, {}
+    ordenes, mayor, fuera, codigos = {}, {}, {"chilecompra": {}, "tope": {}, "moneda": {}, "negativo": {}}, {}
     codigo_rut = {}
     for f in leer(ruta_oc):
         cod, linea = f["Codigo"], numero(f["totalLineaNeto"])
@@ -269,7 +269,7 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
         mayor[cod] = linea
         monto = round(numero(f["MontoTotalOC_PesosChilenos"]))
         motivo = ("chilecompra" if cod in erroneas else "tope" if supera_tope(f, monto)
-                  else "moneda" if moneda_equivocada(f) else None)
+                  else "moneda" if moneda_equivocada(f) else "negativo" if monto < 0 else None)
         fuera["moneda"].pop(cod, None)  # decide la línea mayor
         if motivo:
             ordenes.pop(cod, None)

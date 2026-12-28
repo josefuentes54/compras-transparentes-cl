@@ -142,7 +142,7 @@ class PorAno(unittest.TestCase):
             for m in meses:
                 with zipfile.ZipFile(c / t / f"{m}.zip", "w") as z:
                     z.writestr("a.csv", m)
-        fuera = {"chilecompra": {}, "tope": {}, "moneda": {}}
+        fuera = {"chilecompra": {}, "tope": {}, "moneda": {}, "negativo": {}}
         postulan = [("99", "nombre antiguo", *p) for p in postulan]
         with mock.patch.object(prep, "leer_erroneas", lambda r: set()), mock.patch.object(prep, "ProcessPoolExecutor", HiloFalso), \
                 mock.patch.object(prep, "leer_mes", lambda oc, lic, e: (meses[oc.stem], [("99", "nombre antiguo", 6, "salud", "medicamentos", 2)], fuera, {"99": "hospital uno"}, postulan, {"7": "Razón Siete SpA", "9": "Nueve Ltda", "76-1": "", "77-2": ""}, rut or {})):
@@ -285,6 +285,19 @@ class Lectura(unittest.TestCase):
         f = {"EsCompraAgil": "No", "EsTratoDirecto": "NA", "ProcedenciaOC": "NA"}
         self.assertEqual(prep.MODOS[prep.modo(f)], "Sin información")
         self.assertEqual(prep.MODOS[prep.modo({**f, "EsCompraAgil": "Si"})], "Compra Ágil")
+
+
+class Excluidas(unittest.TestCase):
+    def test_un_monto_negativo_se_cuenta_aparte_y_no_se_suma(self):
+        base = {"totalLineaNeto": "1", "CodigoOrganismoPublico": "9", "OrganismoPublico": "Hospital Uno", "sector": "Salud", "FechaEnvio": "2008-06-05",
+                "RubroN1": "NA", "RubroN2": "NA", "RubroN3": "NA", "RutSucursal": "", "NombreProveedor": "", "RegionUnidadCompra": "", "CodigoLicitacion": "",
+                "EsCompraAgil": "No", "EsTratoDirecto": "NA", "ProcedenciaOC": "NA", "codigoProductoONU": "1", "NombreroductoGenerico": "Uno",
+                "CodigoProveedor": "", "TipoMonedaOC": "CLP", "monedaItem": "CLP", "MontoTotalOC": "1"}
+        filas = [{**base, "Codigo": c, "MontoTotalOC_PesosChilenos": m} for c, m in (("A", "100"), ("B", "-30,5"), ("C", "0"))]
+        with mock.patch.object(prep, "leer", lambda *a: filas):
+            ordenes, _, fuera, *_ = prep.leer_mes("oc", None, set())
+        self.assertEqual([(o[0], o[-1]) for o in ordenes], [("A", 100), ("C", 0)])
+        self.assertEqual(fuera["negativo"], {"B": -30})
 
 
 class Organismos(unittest.TestCase):
