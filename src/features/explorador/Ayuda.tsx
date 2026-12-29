@@ -50,9 +50,7 @@ export function Ayuda() {
             <h2>Lo que no sumamos</h2>
             <p>{indice ? `Dejamos fuera las órdenes con montos evidentemente equivocados: ${excluidas(indice)}.` : "Dejamos fuera las órdenes con montos evidentemente equivocados."}</p>
             <p>
-              Las que revisamos una por una están en{" "}
-              <a href="https://github.com/josefuentes54/compras-transparentes-cl/blob/main/scripts/ordenes_mal_cargadas.csv">esta lista pública</a>.
-              Si ves otra, <Link href="/contacto">escríbenos</Link>.
+              Las que revisamos una por una están en <Link href="/errores-en-los-datos">Errores en los datos</Link>, con lo que decía cada una.
             </p>
             <h2>Lo que falta en el archivo</h2>
             <p>

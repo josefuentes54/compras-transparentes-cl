@@ -7,7 +7,7 @@ import { Barras } from "./Barras";
 import { Buscador } from "./Buscador";
 import { Controles } from "./Controles";
 import { Evolucion } from "./Evolucion";
-import { aplicar, enlaceFicha, leerFiltros } from "./filtros";
+import { aplicar, enlaceFicha, leerFiltros, URL_ORDEN } from "./filtros";
 import { Cabecera, Pie } from "./Marco";
 import { Mosaico, type Item } from "./Mosaico";
 import { LicitacionesDeEmpresa } from "./Postulantes";
@@ -27,7 +27,6 @@ const ANUAL_VACIO: DetalleAnual = { filas: [], mayores: [] };
 const SIN_ORDENES: Orden[] = [];
 /** Años que no se han vuelto a procesar desde que existe el resumen: se usa el cubo completo. */
 const SIN_RESUMEN: ResumenAnual = { org: [], region: [], modo: [], emp: [], categoria: [], nombres: {} };
-const URL_ORDEN = "https://www.mercadopublico.cl/PurchaseOrder/Modules/PO/DetailsPurchaseOrder.aspx?codigoOC=";
 
 /** Archivo del año de un organismo o empresa: el del año completo junta a las empresas chicas. */
 function rutaAnual(p: Periodo, f: Filtros, grupos: number): string | null {

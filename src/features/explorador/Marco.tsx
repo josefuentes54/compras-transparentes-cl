@@ -9,6 +9,7 @@ const SECCIONES = [
   ["comparar", "Comparar", "/comparar"],
   ["graficos", "Gráficos", "/graficos"],
   ["postular", "Cómo postular", "/como-postular"],
+  ["errores", "Errores", "/errores-en-los-datos"],
   ["ayuda", "Ayuda", "/ayuda"],
 ] as const;
 export type Seccion = (typeof SECCIONES)[number][0];
@@ -80,11 +81,13 @@ export function Pie({ indice }: { indice: Indice | null }) {
   );
 }
 
-/** Órdenes que no se suman, de todos los años. */
+/** Órdenes que no se suman por un motivo, de todos los años. */
+export const contarFuera = (indice: Indice, motivo: keyof Indice["meses"][number]["fuera"]) =>
+  indice.meses.reduce((a, m) => a + (m.fuera[motivo] ?? 0), 0);
+
 export function excluidas(indice: Indice): string {
-  const total = (k: keyof Indice["meses"][number]["fuera"]) => indice.meses.reduce((a, m) => a + (m.fuera[k] ?? 0), 0);
-  const suma = (k: Parameters<typeof total>[0]) => entero(total(k));
-  const revisadas = total("revisadas") ? `${suma("revisadas")} con cantidades, precios o monedas imposibles que revisamos una por una, ` : "";
+  const suma = (k: Parameters<typeof contarFuera>[1]) => entero(contarFuera(indice, k));
+  const revisadas = contarFuera(indice, "revisadas") ? `${suma("revisadas")} con cantidades, precios o monedas imposibles que revisamos una por una, ` : "";
   return `${suma("chilecompra")} que ChileCompra marcó como erróneas, ${revisadas}${suma("tope")} que superan 10 veces el tope legal de su tipo de compra, ${suma("moneda")} con pesos registrados como si fueran UF o UTM y ${suma("negativo")} con montos negativos`;
 }
 
