@@ -29,3 +29,6 @@ export const enlaceComparar = (a?: number, b?: number, anio?: number) =>
 
 /** Cambia los filtros sin salir del explorador. */
 export const aplicar = (f: Filtros, periodo: string | null) => window.history.pushState(null, "", enlace(f, periodo));
+
+/** Una orden en Mercado Público: falta agregarle su código. */
+export const URL_ORDEN = "https://www.mercadopublico.cl/PurchaseOrder/Modules/PO/DetailsPurchaseOrder.aspx?codigoOC=";

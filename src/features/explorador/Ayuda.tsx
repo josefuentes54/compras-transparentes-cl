@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FORMAS_EXPLICADAS, PALABRAS } from "./Glosario";
 import { useDatos, type Indice } from "./datos";
 import { Cabecera, excluidas, Pie } from "./Marco";
@@ -48,6 +49,9 @@ export function Ayuda() {
           <div>
             <h2>Lo que no sumamos</h2>
             <p>{indice ? `Dejamos fuera las órdenes con montos evidentemente equivocados: ${excluidas(indice)}.` : "Dejamos fuera las órdenes con montos evidentemente equivocados."}</p>
+            <p>
+              Las que revisamos una por una están en <Link href="/errores-en-los-datos">Errores en los datos</Link>, con lo que decía cada una.
+            </p>
             <h2>Lo que falta en el archivo</h2>
             <p>
               Los totales de 2024 calzan con los que{" "}

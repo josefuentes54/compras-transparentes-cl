@@ -1,4 +1,5 @@
 """Correr con: python -m unittest discover -s scripts -p "test_*.py" """
+import csv
 import gzip
 import io
 import json
@@ -142,7 +143,7 @@ class PorAno(unittest.TestCase):
             for m in meses:
                 with zipfile.ZipFile(c / t / f"{m}.zip", "w") as z:
                     z.writestr("a.csv", m)
-        fuera = {"chilecompra": {}, "tope": {}, "moneda": {}, "negativo": {}}
+        fuera = {"chilecompra": {}, "revisadas": {}, "tope": {}, "moneda": {}, "negativo": {}}
         postulan = [("99", "nombre antiguo", *p) for p in postulan]
         with mock.patch.object(prep, "leer_erroneas", lambda r: set()), mock.patch.object(prep, "ProcessPoolExecutor", HiloFalso), \
                 mock.patch.object(prep, "leer_mes", lambda oc, lic, e: (meses[oc.stem], [("99", "nombre antiguo", 6, "salud", "medicamentos", 2)], fuera, {"99": "hospital uno"}, postulan, {"7": "Razón Siete SpA", "9": "Nueve Ltda", "76-1": "", "77-2": ""}, rut or {})):
@@ -288,16 +289,35 @@ class Lectura(unittest.TestCase):
 
 
 class Excluidas(unittest.TestCase):
-    def test_un_monto_negativo_se_cuenta_aparte_y_no_se_suma(self):
+    def leer(self, *filas, erroneas=frozenset()):
         base = {"totalLineaNeto": "1", "CodigoOrganismoPublico": "9", "OrganismoPublico": "Hospital Uno", "sector": "Salud", "FechaEnvio": "2008-06-05",
                 "RubroN1": "NA", "RubroN2": "NA", "RubroN3": "NA", "RutSucursal": "", "NombreProveedor": "", "RegionUnidadCompra": "", "CodigoLicitacion": "",
                 "EsCompraAgil": "No", "EsTratoDirecto": "NA", "ProcedenciaOC": "NA", "codigoProductoONU": "1", "NombreroductoGenerico": "Uno",
                 "CodigoProveedor": "", "TipoMonedaOC": "CLP", "monedaItem": "CLP", "MontoTotalOC": "1"}
-        filas = [{**base, "Codigo": c, "MontoTotalOC_PesosChilenos": m} for c, m in (("A", "100"), ("B", "-30,5"), ("C", "0"))]
+        filas = [{**base, "Codigo": c, "MontoTotalOC_PesosChilenos": m, **otros} for c, m, otros in filas]
         with mock.patch.object(prep, "leer", lambda *a: filas):
-            ordenes, _, fuera, *_ = prep.leer_mes("oc", None, set())
+            ordenes, _, fuera, *_ = prep.leer_mes("oc", None, erroneas)
+        return ordenes, fuera
+
+    def test_un_monto_negativo_se_cuenta_aparte_y_no_se_suma(self):
+        ordenes, fuera = self.leer(("A", "100", {}), ("B", "-30,5", {}), ("C", "0", {}))
         self.assertEqual([(o[0], o[-1]) for o in ordenes], [("A", 100), ("C", 0)])
         self.assertEqual(fuera["negativo"], {"B": -30})
+
+    def test_una_orden_revisada_no_se_suma_y_se_cuenta_una_sola_vez(self):
+        utm = {"TipoMonedaOC": "UTM", "MontoTotalOC": "200000", "totalLineaNeto": "2"}
+        with mock.patch.object(prep, "MAL_CARGADAS", {"A", "B"}):
+            ordenes, fuera = self.leer(("A", "900", {}), ("A", "900", utm), ("B", "800", {}), ("C", "100", {}), erroneas={"B"})
+        self.assertEqual([o[0] for o in ordenes], ["C"])
+        self.assertEqual({k: v for k, v in fuera.items() if v}, {"chilecompra": {"B": 800}, "revisadas": {"A": 900}})
+
+    def test_la_lista_de_ordenes_revisadas_es_valida(self):
+        with open(Path(prep.__file__).with_name("ordenes_mal_cargadas.csv"), encoding="utf-8", newline="") as t:
+            filas = list(csv.DictReader(t, delimiter=";"))
+        self.assertEqual(len(filas), len(prep.MAL_CARGADAS))  # sin repetidas
+        for f in filas:
+            self.assertRegex(f["codigo"], r"^\d+-\d+-[A-Z]+\d+$")
+            self.assertIn(f["motivo"], ("cantidad o precio", "moneda"))
 
 
 class Organismos(unittest.TestCase):

@@ -74,6 +74,11 @@ UTM_PESOS = 70_000
 # cantidad no hay compra real que calce (100.000 UTM son unos 7.000 millones de pesos de hoy).
 UNIDADES_IMPOSIBLES = 100_000
 
+# Órdenes con cantidad, precio o moneda imposibles, revisadas una por una en el archivo oficial. Van en
+# una lista porque una regla automática también sacaría compras reales (obras, helicópteros, seguros en UF).
+with open(Path(__file__).with_name("ordenes_mal_cargadas.csv"), encoding="utf-8", newline="") as _lista:
+    MAL_CARGADAS = {f["codigo"] for f in csv.DictReader(_lista, delimiter=";")}
+
 # Columnas que delatan una fila de licitaciones corrida.
 FORMATO_LIC = {"CodigoExterno": re.compile(r"\d+-\d+-\w+"), "NumeroOferentes": re.compile(r"\d+")}
 
@@ -259,7 +264,8 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
     Entrega también el nombre de cada código de organismo (hasta 2014 las licitaciones usan otros),
     una tupla por postulante de cada licitación, las razones sociales que traen las licitaciones y el
     código de proveedor de cada RUT de empresa."""
-    ordenes, mayor, fuera, codigos = {}, {}, {"chilecompra": {}, "tope": {}, "moneda": {}, "negativo": {}}, {}
+    ordenes, mayor, codigos = {}, {}, {}
+    fuera = {"chilecompra": {}, "revisadas": {}, "tope": {}, "moneda": {}, "negativo": {}}
     codigo_rut = {}
     for f in leer(ruta_oc):
         cod, linea = f["Codigo"], numero(f["totalLineaNeto"])
@@ -268,7 +274,7 @@ def leer_mes(ruta_oc, ruta_lic, erroneas):
             continue
         mayor[cod] = linea
         monto = round(numero(f["MontoTotalOC_PesosChilenos"]))
-        motivo = ("chilecompra" if cod in erroneas else "tope" if supera_tope(f, monto)
+        motivo = ("chilecompra" if cod in erroneas else "revisadas" if cod in MAL_CARGADAS else "tope" if supera_tope(f, monto)
                   else "moneda" if moneda_equivocada(f) else "negativo" if monto < 0 else None)
         fuera["moneda"].pop(cod, None)  # decide la línea mayor
         if motivo:

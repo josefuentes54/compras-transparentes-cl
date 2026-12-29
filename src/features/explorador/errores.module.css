@@ -1,0 +1,27 @@
+.casos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 28px; }
+.casos li { display: flex; flex-direction: column; align-items: flex-start; }
+.casos h3 { font-size: 17px; font-weight: 600; color: var(--tinta-2); }
+.dato { margin: 4px 0 10px; font: 700 clamp(28px, 3.2vw, 38px)/1.1 var(--f-titulo), system-ui, sans-serif; letter-spacing: -0.02em; background: linear-gradient(transparent 62%, var(--sol) 62%, var(--sol) 92%, transparent 92%); }
+.peso { margin-top: 10px; font-weight: 600; }
+.casos a, .quien a, .codigo { color: var(--azul); font-weight: 600; text-underline-offset: 4px; }
+.casos a { display: inline-flex; align-items: center; min-height: 44px; margin-top: auto; padding-top: 6px; }
+
+.filtros { display: grid; grid-template-columns: minmax(0, 560px) 160px; gap: 0 16px; }
+.filtros select { min-height: 56px; padding: 0 14px; border: 1.5px solid var(--tinta); border-radius: 12px; background: var(--papel); font-size: 18px; font-weight: 400; cursor: pointer; }
+.lista { margin: 12px 0 16px; }
+.lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 24px; padding: 12px 0; border-top: 1px solid var(--linea); }
+.quien { overflow-wrap: anywhere; }
+.quien a { color: var(--tinta); }
+.quien a:hover { color: var(--azul); }
+.quien span { margin-left: 10px; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.monto { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.dice { color: var(--tinta-2); }
+.codigo { display: inline-flex; align-items: center; justify-content: flex-end; min-height: 32px; font-weight: 500; font-size: 15px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 800px) {
+  .casos { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 20px; }
+  .filtros { grid-template-columns: minmax(0, 1fr); }
+  .lista li { gap: 2px 14px; }
+  .dice { grid-column: 1 / -1; }
+  .codigo { grid-column: 1 / -1; justify-content: flex-start; min-height: 44px; }
+}
