@@ -9,9 +9,8 @@ export type Mes = {
   monto: number;
   /** Último día con órdenes. */
   hasta: number;
-  /** Órdenes excluidas por errores: marcadas por ChileCompra o sobre 10 veces su tope legal. */
   /** Órdenes que no se suman, por motivo. Los meses procesados antes de agregar un motivo no lo traen. */
-  fuera: { chilecompra: number; tope: number; moneda?: number; negativo?: number };
+  fuera: { chilecompra: number; tope: number; moneda?: number; negativo?: number; revisadas?: number };
 };
 
 export type Indice = {

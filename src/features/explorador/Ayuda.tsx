@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FORMAS_EXPLICADAS, PALABRAS } from "./Glosario";
 import { useDatos, type Indice } from "./datos";
 import { Cabecera, excluidas, Pie } from "./Marco";
@@ -48,6 +49,11 @@ export function Ayuda() {
           <div>
             <h2>Lo que no sumamos</h2>
             <p>{indice ? `Dejamos fuera las órdenes con montos evidentemente equivocados: ${excluidas(indice)}.` : "Dejamos fuera las órdenes con montos evidentemente equivocados."}</p>
+            <p>
+              Las que revisamos una por una están en{" "}
+              <a href="https://github.com/josefuentes54/compras-transparentes-cl/blob/main/scripts/ordenes_mal_cargadas.csv">esta lista pública</a>.
+              Si ves otra, <Link href="/contacto">escríbenos</Link>.
+            </p>
             <h2>Lo que falta en el archivo</h2>
             <p>
               Los totales de 2024 calzan con los que{" "}

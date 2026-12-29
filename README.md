@@ -24,6 +24,7 @@ Todo se filtra tocando los datos o con el buscador, y cada vista tiene su propio
 
 - Cada orden cuenta completa en el rubro de su línea de mayor monto. Los montos incluyen impuestos.
 - Quedan fuera de los totales las órdenes que ChileCompra marca como erróneas, las que superan 10 veces el tope legal de su tipo de compra, las que registran pesos como si fueran UF o UTM y las de monto negativo. La página informa cuántas son.
+- También quedan fuera las de [`scripts/ordenes_mal_cargadas.csv`](scripts/ordenes_mal_cargadas.csv): órdenes de $10 millones o más con una cantidad, un precio o una moneda imposibles (por ejemplo, 46.794 litros de bencina para una camioneta). Se revisaron una por una contra el archivo oficial; las dudosas se siguen sumando.
 - No se publican nombres de personas naturales ni los textos libres de las órdenes.
 - La competencia se mide solo en licitaciones públicas ya adjudicadas.
 
